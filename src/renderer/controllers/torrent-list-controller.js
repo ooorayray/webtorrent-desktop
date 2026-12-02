@@ -323,6 +323,10 @@ module.exports = class TorrentListController {
   }
 
   confirmDeleteTorrent (infoHash, deleteData) {
+    // "Do not ask this again" (also in Preferences). Deleting data always asks.
+    if (!deleteData && this.state.saved.prefs.confirmRemoveTorrent === false) {
+      return this.deleteTorrent(infoHash, false)
+    }
     this.state.modal = {
       id: 'remove-torrent-modal',
       infoHash,

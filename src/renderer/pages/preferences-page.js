@@ -271,6 +271,24 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'soundNotifications', isChecked)
   }
 
+  confirmRemoveTorrentCheckbox () {
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={this.props.state.saved.prefs.confirmRemoveTorrent !== false}
+          label='Ask Before Removing a Torrent'
+          onCheck={this.handleConfirmRemoveTorrentChange}
+        />
+        <p>Removing a torrent and deleting its downloaded data always asks first.</p>
+      </Preference>
+    )
+  }
+
+  handleConfirmRemoveTorrentChange (e, isChecked) {
+    dispatch('updatePreferences', 'confirmRemoveTorrent', isChecked)
+  }
+
   handleSetDefaultApp () {
     dispatch('updatePreferences', 'isFileHandler', true)
   }
@@ -334,6 +352,7 @@ class PreferencesPage extends React.Component {
         <PreferencesSection title='General'>
           {this.setStartupCheckbox()}
           {this.soundNotificationsCheckbox()}
+          {this.confirmRemoveTorrentCheckbox()}
         </PreferencesSection>
         <PreferencesSection title='Trackers'>
           {this.setGlobalTrackers()}

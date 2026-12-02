@@ -147,7 +147,8 @@ function setupStateSaved () {
       showFavoritesOnly: false,
       miniPlayer: true, /* keep playing in a mini player when leaving the player screen */
       keepWindowSize: false, /* never resize the window to fit a video */
-      volume: 1 /* last player volume, in [0, 1] */
+      volume: 1, /* last player volume, in [0, 1] */
+      confirmRemoveTorrent: true /* ask before removing a torrent from the list */
     },
     torrents: config.DEFAULT_TORRENTS.map(createTorrentObject),
     torrentsToResume: [],
