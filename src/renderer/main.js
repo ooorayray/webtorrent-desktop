@@ -24,6 +24,8 @@ const createGetter = require('fn-getter')
 const debounce = require('debounce')
 const dragDrop = require('drag-drop')
 const electron = require('electron')
+// `electron.remote` was removed in Electron 14; this is its replacement
+const remote = require('@electron/remote')
 const fs = require('fs')
 const React = require('react')
 const ReactDOM = require('react-dom')
@@ -175,7 +177,7 @@ function onState (err, _state) {
   window.addEventListener('focus', onFocus)
   window.addEventListener('blur', onBlur)
 
-  if (electron.remote.getCurrentWindow().isVisible()) {
+  if (remote.getCurrentWindow().isVisible()) {
     sound.play('STARTUP')
   }
 
@@ -303,6 +305,13 @@ const dispatchHandlers = {
   changeVolume: (delta) => controllers.playback().changeVolume(delta),
   setVolume: (vol) => controllers.playback().setVolume(vol),
   openPath: (infoHash, index) => controllers.playback().openPath(infoHash, index),
+
+  // Mini player and picture-in-picture
+  toggleMiniPlayer: () => controllers.playback().toggleMiniPlayer(),
+  expandMiniPlayer: () => controllers.playback().expandMiniPlayer(),
+  stopPlayback: () => controllers.playback().stopPlayback(),
+  togglePictureInPicture: () => controllers.playback().togglePictureInPicture(),
+  mediaPaused: () => controllers.playback().mediaPaused(),
 
   // Subtitles
   openSubtitles: () => controllers.subtitles().openSubtitles(),
@@ -457,8 +466,14 @@ function resumeTorrents () {
 
 // Set window dimensions to match video dimensions or fill the screen
 function setDimensions (dimensions) {
+  // Preferences: "Keep Window Size When Playing"
+  if (state.saved.prefs.keepWindowSize) {
+    state.window.bounds = null
+    return
+  }
+
   // Don't modify the window size if it's already maximized
-  if (electron.remote.getCurrentWindow().isMaximized()) {
+  if (remote.getCurrentWindow().isMaximized()) {
     state.window.bounds = null
     return
   }
@@ -470,7 +485,7 @@ function setDimensions (dimensions) {
     width: window.outerWidth,
     height: window.outerHeight
   }
-  state.window.wasMaximized = electron.remote.getCurrentWindow().isMaximized
+  state.window.wasMaximized = remote.getCurrentWindow().isMaximized()
 
   // Limit window size to screen size
   const screenWidth = window.screen.width
@@ -582,6 +597,10 @@ function onKeydown (e) {
     dispatch('changePlaybackRate', -1)
   } else if (key === 'f') {
     dispatch('toggleFullScreen')
+  } else if (key === 'i') {
+    dispatch('toggleMiniPlayer')
+  } else if (key === 'p') {
+    dispatch('togglePictureInPicture')
   }
 
   update()

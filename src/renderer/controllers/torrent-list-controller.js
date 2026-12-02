@@ -122,10 +122,12 @@ module.exports = class TorrentListController {
         if (!err && stat.isDirectory()) return start()
         console.error('Path missing for torrent %s: %s', s.infoHash, s.path)
         s.error = 'path-missing'
-        // If we were trying to stream this torrent, leave the player. Don't
-        // interrupt playback of some other torrent though.
+        // If we were trying to stream this torrent, stop. Don't interrupt
+        // playback of some other torrent though.
         const state = this.state
-        if (state.location.url() !== 'player' || state.playing.infoHash === s.infoHash) {
+        if (state.playing.infoHash === s.infoHash) {
+          dispatch('stopPlayback')
+        } else if (state.location.url() !== 'player') {
           dispatch('backToList')
         }
       })
@@ -341,6 +343,10 @@ module.exports = class TorrentListController {
 
     if (index > -1) {
       const summary = this.state.saved.torrents[index]
+
+      // Stop the mini player if it's playing this torrent
+      if (this.state.playing.infoHash === infoHash) dispatch('stopPlayback')
+
       deleteTorrentFile(summary, deleteData)
 
       // remove torrent from saved list
@@ -356,10 +362,8 @@ module.exports = class TorrentListController {
   }
 
   deleteAllTorrents (deleteData) {
-    // Go back to list before the current playing torrent is deleted
-    if (this.state.location.url() === 'player') {
-      dispatch('backToList')
-    }
+    // Stop playback (player screen or mini player) before its torrent is deleted
+    if (this.state.playing.infoHash) dispatch('stopPlayback')
 
     this.state.saved.torrents.forEach((summary) => deleteTorrentFile(summary, deleteData))
 

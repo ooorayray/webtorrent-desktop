@@ -32,6 +32,8 @@ function togglePlaybackControls (flag) {
   getMenuItem('Increase Speed').enabled = flag
   getMenuItem('Decrease Speed').enabled = flag
   getMenuItem('Add Subtitles File...').enabled = flag
+  getMenuItem('Mini Player').enabled = flag
+  getMenuItem('Picture in Picture').enabled = flag
 
   if (flag === false) {
     getMenuItem('Skip Next').enabled = false
@@ -284,6 +286,22 @@ function getMenuTemplate () {
           label: 'Decrease Speed',
           accelerator: 'CmdOrCtrl+-',
           click: () => windows.main.dispatch('changePlaybackRate', -1),
+          enabled: false
+        },
+        {
+          type: 'separator'
+        },
+        {
+          label: 'Mini Player',
+          click: () => windows.main.dispatch('toggleMiniPlayer'),
+          enabled: false
+        },
+        {
+          label: 'Picture in Picture',
+          // Starting picture-in-picture needs a user gesture, which an IPC
+          // message isn't, so run it as one
+          click: () => windows.main.win && windows.main.win.webContents.executeJavaScript(
+            "window.dispatch('togglePictureInPicture')", true),
           enabled: false
         },
         {

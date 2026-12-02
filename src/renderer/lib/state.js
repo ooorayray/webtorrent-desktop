@@ -116,7 +116,11 @@ function getDefaultPlayState () {
       selectedIndex: 0, /* current audio track */
       showMenu: false /* popover menu, above the video */
     },
-    aspectRatio: 0 /* aspect ratio of the video */
+    aspectRatio: 0, /* aspect ratio of the video */
+    mini: false, /* playing in the mini player, while browsing other screens */
+    isPip: false, /* video is in a picture-in-picture window */
+    closeOnLeave: false, /* leaving the player screen stops playback instead of going mini */
+    windowFitted: false /* the window was already fitted to a video since the player opened */
   }
 }
 
@@ -140,7 +144,10 @@ function setupStateSaved () {
       torrentListView: 'default', /* 'default' or 'compact' */
       torrentListSortBy: 'dateAdded', /* 'dateAdded', 'name', or 'status' */
       torrentListSortDesc: true,
-      showFavoritesOnly: false
+      showFavoritesOnly: false,
+      miniPlayer: true, /* keep playing in a mini player when leaving the player screen */
+      keepWindowSize: false, /* never resize the window to fit a video */
+      volume: 1 /* last player volume, in [0, 1] */
     },
     torrents: config.DEFAULT_TORRENTS.map(createTorrentObject),
     torrentsToResume: [],

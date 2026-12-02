@@ -19,6 +19,22 @@ module.exports = class Player extends React.Component {
     const state = this.props.state
     const showVideo = state.playing.location === 'local'
     const showControls = state.playing.location !== 'external'
+
+    // Mini player: same root and media element as the full player (so React
+    // keeps the <video> playing), just smaller and with simpler controls
+    if (this.props.mini) {
+      return (
+        <div
+          className={'player mini is-' + state.playing.type +
+            (state.playing.isPaused ? ' is-paused' : '') +
+            (state.playing.isPip ? ' is-pip' : '')}
+        >
+          {showVideo ? renderMedia(state) : null}
+          {renderMiniControls(state)}
+        </div>
+      )
+    }
+
     return (
       <div
         className='player'
@@ -90,12 +106,6 @@ function renderMedia (state) {
     if (state.playing.playbackRate !== mediaElement.playbackRate) {
       mediaElement.playbackRate = state.playing.playbackRate
     }
-    // Recover previous volume
-    if (state.previousVolume !== null && isFinite(state.previousVolume)) {
-      mediaElement.volume = state.previousVolume
-      state.previousVolume = null
-    }
-
     // Set volume
     if (state.playing.setVolume !== null && isFinite(state.playing.setVolume)) {
       mediaElement.volume = state.playing.setVolume
@@ -161,6 +171,7 @@ function renderMedia (state) {
       onStalled={dispatcher('mediaStalled')}
       onError={dispatcher('mediaError')}
       onTimeUpdate={dispatcher('mediaTimeUpdate')}
+      onPause={dispatcher('mediaPaused')}
       onEncrypted={dispatcher('mediaEncrypted')}
     >
       {trackTags}
@@ -199,8 +210,13 @@ function renderMedia (state) {
         height: mediaElement.videoHeight
       }
 
-      // As soon as we know the video dimensions, resize the window
-      dispatch('setDimensions', dimensions)
+      // As soon as we know the video dimensions, resize the window, but only
+      // for the first video since the player opened: not when the next file
+      // autoplays, and never in the mini player (the window isn't the video's)
+      if (!state.playing.mini && !state.playing.windowFitted) {
+        state.playing.windowFitted = true
+        dispatch('setDimensions', dimensions)
+      }
 
       // set audioTracks
       const tracks = []
@@ -240,8 +256,17 @@ function renderOverlay (state) {
   const elems = []
   const audioMetadataElem = renderAudioMetadata(state)
   const spinnerElem = renderLoadingSpinner(state)
-  if (audioMetadataElem) elems.push(audioMetadataElem)
-  if (spinnerElem) elems.push(spinnerElem)
+  if (state.playing.isPip) {
+    elems.push(
+      <div key='pip' className='pip-message'>
+        <i className='icon'>open_in_new</i>
+        <div>Playing in picture-in-picture</div>
+      </div>
+    )
+  } else {
+    if (audioMetadataElem) elems.push(audioMetadataElem)
+    if (spinnerElem) elems.push(spinnerElem)
+  }
 
   // Video fills the window, centered with black bars if necessary
   // Audio gets a static poster image and a summary of the file metadata.
@@ -673,6 +698,36 @@ function renderPlayerControls (state) {
     </i>
   ]
 
+  // Shrink into the mini player, and keep browsing
+  elements.push(
+    <i
+      key='mini-player'
+      className='icon mini-player float-right'
+      onClick={dispatcher('toggleMiniPlayer')}
+      role='button'
+      title='Mini player (i)'
+      aria-label='Mini player'
+    >
+      picture_in_picture
+    </i>
+  )
+
+  // Pop the video out into a floating window, on top of other apps
+  if (state.playing.type === 'video' && document.pictureInPictureEnabled) {
+    elements.push(
+      <i
+        key='pip'
+        className={'icon pip float-right' + (state.playing.isPip ? ' active' : '')}
+        onClick={dispatcher('togglePictureInPicture')}
+        role='button'
+        title={state.playing.isPip ? 'Exit picture-in-picture (p)' : 'Picture-in-picture (p)'}
+        aria-label='Picture-in-picture'
+      >
+        open_in_new
+      </i>
+    )
+  }
+
   if (state.playing.type === 'video') {
     // Show closed captions icon
     elements.push((
@@ -871,6 +926,111 @@ function renderPlayerControls (state) {
       {renderAudioTrackOptions(state)}
     </div>
   )
+}
+
+// Mini player controls: click to expand, play/pause, picture-in-picture, close
+function renderMiniControls (state) {
+  const playing = state.playing
+  const fileSummary = state.getPlayingFileSummary()
+  const name = (fileSummary && fileSummary.name) || playing.fileName || ''
+  const progress = playing.duration > 0 ? Math.min(100, 100 * playing.currentTime / playing.duration) : 0
+  const canPip = playing.type === 'video' && document.pictureInPictureEnabled
+
+  // Audio has no picture: show the torrent's poster instead
+  const style = playing.type === 'audio'
+    ? { backgroundImage: cssBackgroundImagePoster(state) }
+    : undefined
+
+  return (
+    <div key='mini-controls' className='mini-controls' style={style}>
+      <div
+        className='mini-click-area'
+        title='Back to player (i)'
+        onClick={dispatcher('expandMiniPlayer')}
+        onDoubleClick={stopPropagation}
+      />
+      {playing.isPip
+        ? (
+          <div className='mini-pip-message'>
+            <i className='icon'>open_in_new</i>
+            <div>Playing in picture-in-picture</div>
+          </div>
+          )
+        : null}
+      <div className='mini-top'>
+        <i
+          className='icon mini-expand'
+          title='Back to player (i)'
+          role='button'
+          aria-label='Back to player'
+          onClick={dispatcher('expandMiniPlayer')}
+        >
+          zoom_out_map
+        </i>
+        <i
+          className='icon mini-close'
+          title='Close'
+          role='button'
+          aria-label='Close player'
+          onClick={dispatcher('stopPlayback')}
+        >
+          close
+        </i>
+      </div>
+      <div className='mini-center'>
+        <i
+          className={'icon mini-prev' + (Playlist.hasPrevious(state) ? '' : ' disabled')}
+          role='button'
+          aria-label='Previous track'
+          onClick={dispatcher('previousTrack')}
+        >
+          skip_previous
+        </i>
+        <i
+          className='icon mini-play-pause'
+          role='button'
+          aria-label={playing.isPaused ? 'Play' : 'Pause'}
+          onClick={dispatcher('playPause')}
+        >
+          {playing.isPaused ? 'play_arrow' : 'pause'}
+        </i>
+        <i
+          className={'icon mini-next' + (Playlist.hasNext(state) ? '' : ' disabled')}
+          role='button'
+          aria-label='Next track'
+          onClick={dispatcher('nextTrack')}
+        >
+          skip_next
+        </i>
+      </div>
+      <div className='mini-bottom'>
+        <span className='mini-title ellipsis' title={name}>{name}</span>
+        <span className='mini-time'>
+          {formatTime(playing.currentTime, playing.duration)} / {formatTime(playing.duration, playing.duration)}
+        </span>
+        {canPip
+          ? (
+            <i
+              className={'icon mini-pip' + (playing.isPip ? ' active' : '')}
+              title={playing.isPip ? 'Exit picture-in-picture (p)' : 'Picture-in-picture (p)'}
+              role='button'
+              aria-label='Picture-in-picture'
+              onClick={dispatcher('togglePictureInPicture')}
+            >
+              open_in_new
+            </i>
+            )
+          : null}
+      </div>
+      <div className='mini-progress'>
+        <div className='mini-progress-fill' style={{ width: progress + '%' }} />
+      </div>
+    </div>
+  )
+}
+
+function stopPropagation (e) {
+  e.stopPropagation()
 }
 
 function renderPreview (state) {

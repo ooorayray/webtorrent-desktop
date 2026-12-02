@@ -95,6 +95,42 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'highestPlaybackPriority', isChecked)
   }
 
+  miniPlayerCheckbox () {
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={this.props.state.saved.prefs.miniPlayer !== false}
+          label='Keep Playing in a Mini Player'
+          onCheck={this.handleMiniPlayerChange}
+        />
+        <p>When you leave a video, it keeps playing in a small player in the corner while you browse. Press I to switch between the mini player and the full player.</p>
+      </Preference>
+    )
+  }
+
+  handleMiniPlayerChange (e, isChecked) {
+    dispatch('updatePreferences', 'miniPlayer', isChecked)
+  }
+
+  keepWindowSizeCheckbox () {
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={!!this.props.state.saved.prefs.keepWindowSize}
+          label='Keep Window Size When Playing'
+          onCheck={this.handleKeepWindowSizeChange}
+        />
+        <p>Don't resize the window to fit the video.</p>
+      </Preference>
+    )
+  }
+
+  handleKeepWindowSizeChange (e, isChecked) {
+    dispatch('updatePreferences', 'keepWindowSize', isChecked)
+  }
+
   externalPlayerPathSelector () {
     const playerPath = this.props.state.saved.prefs.externalPlayerPath
     const playerName = this.props.state.getExternalPlayerName()
@@ -289,6 +325,8 @@ class PreferencesPage extends React.Component {
           {this.openExternalPlayerCheckbox()}
           {this.externalPlayerPathSelector()}
           {this.highestPlaybackPriorityCheckbox()}
+          {this.miniPlayerCheckbox()}
+          {this.keepWindowSizeCheckbox()}
         </PreferencesSection>
         <PreferencesSection title='Default torrent app'>
           {this.setDefaultAppButton()}

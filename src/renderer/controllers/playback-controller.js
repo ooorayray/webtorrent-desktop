@@ -25,9 +25,17 @@ module.exports = class PlaybackController {
   // * Stream, if not already fully downloaded
   // * If no file index is provided, restore the most recently viewed file or autoplay the first
   playFile (infoHash, index /* optional */) {
-    this.pauseActiveTorrents(infoHash)
-
     const state = this.state
+
+    // Something is playing in the mini player. Same file (or same torrent with
+    // no particular file asked for): just make it big again, keep playing.
+    // Anything else: stop it first, then play the new file.
+    const isMiniSame = state.playing.mini && state.playing.infoHash === infoHash &&
+      (index === undefined || index === state.playing.fileIndex)
+    if (state.playing.mini && !isMiniSame) this.closePlayer()
+
+    if (!isMiniSame) this.pauseActiveTorrents(infoHash)
+
     if (state.location.url() === 'player') {
       this.updatePlayer(infoHash, index, false, (err) => {
         if (err) dispatch('error', err)
@@ -38,6 +46,20 @@ module.exports = class PlaybackController {
       state.location.go({
         url: 'player',
         setup: (cb) => {
+          // Back to a video that kept playing in the mini player (eg. by
+          // pressing Forward, or clicking the mini player)
+          if (state.playing.mini && state.playing.infoHash === infoHash) {
+            initialized = true
+            // If this threw, location-history would never finish navigating
+            // and no other screen (or video) could be opened again
+            try {
+              this.expandPlayer()
+            } catch (err) {
+              console.error(err)
+            }
+            return cb(null)
+          }
+
           const torrentSummary = TorrentSummary.getByKey(state, infoHash)
 
           if (index === undefined || initialized) index = torrentSummary.mostRecentFileIndex
@@ -46,12 +68,25 @@ module.exports = class PlaybackController {
 
           initialized = true
 
-          this.openPlayer(infoHash, index, (err) => {
-            if (!err) this.play()
+          // Always finish navigating, even if opening the player throws.
+          // Otherwise location-history stays stuck and nothing opens again.
+          let finished = false
+          const done = (err) => {
+            if (finished) return
+            finished = true
             cb(err)
-          })
+          }
+          try {
+            this.openPlayer(infoHash, index, (err) => {
+              if (!err) this.play()
+              done(err)
+            })
+          } catch (err) {
+            console.error(err)
+            done(err)
+          }
         },
-        destroy: () => this.closePlayer()
+        destroy: () => this.leavePlayer()
       }, (err) => {
         if (err) dispatch('error', err)
       })
@@ -70,7 +105,7 @@ module.exports = class PlaybackController {
   // Toggle (play or pause) the currently playing media
   playPause () {
     const state = this.state
-    if (state.location.url() !== 'player') return
+    if (!this.isPlayerActive()) return
 
     // force rerendering if window is hidden,
     // in order to bypass `raf` and play/pause media immediately
@@ -212,6 +247,12 @@ module.exports = class PlaybackController {
     } else {
       state.playing.setVolume = volume
     }
+
+    // Remember it for the next video, and the next time the app starts
+    if (state.saved.prefs.volume !== volume) {
+      state.saved.prefs.volume = volume
+      dispatch('stateSave')
+    }
   }
 
   // Hide player controls while playing video, if the mouse stays still for a while
@@ -237,6 +278,10 @@ module.exports = class PlaybackController {
 
     state.playing.infoHash = torrentSummary.infoHash
     state.playing.isReady = false
+
+    // Start at the volume the user last picked (saved across restarts)
+    const volume = state.saved.prefs.volume
+    if (Number.isFinite(volume)) state.playing.setVolume = Math.max(0, Math.min(1, volume))
 
     // update UI to show pending playback
     sound.play('PLAY')
@@ -341,8 +386,142 @@ module.exports = class PlaybackController {
     cb()
   }
 
+  // Is something playing, either on the player screen or in the mini player?
+  isPlayerActive () {
+    return this.state.location.url() === 'player' || this.state.playing.mini
+  }
+
+  // Called when leaving the player screen (Back, Esc, opening Preferences...).
+  // Keeps playing in the mini player when possible, otherwise stops playback.
+  leavePlayer () {
+    const state = this.state
+    const canMini = state.saved.prefs.miniPlayer !== false &&
+      !state.playing.closeOnLeave &&
+      state.playing.location === 'local' && // Not casting, VLC, or an error
+      state.playing.infoHash != null
+    // An exception here would leave location-history stuck mid-navigation,
+    // so that nothing could be opened again. Fall back to closing the player.
+    try {
+      if (canMini) return this.enterMiniPlayer()
+    } catch (err) {
+      console.error('Could not open the mini player', err)
+    }
+    try {
+      this.closePlayer()
+    } catch (err) {
+      console.error('Could not close the player', err)
+    }
+  }
+
+  enterMiniPlayer () {
+    console.log('enterMiniPlayer')
+    const state = this.state
+    state.playing.mini = true
+    state.playing.previewXCoord = null
+    state.playing.mouseStationarySince = 0
+
+    // Give the window back its normal size, but remember nothing: the user may
+    // resize it while browsing, and closing the mini player shouldn't undo that
+    if (state.window.isFullScreen) dispatch('toggleFullScreen', false)
+    restoreBounds(state)
+    state.window.bounds = null
+    state.window.title = this.config.APP_WINDOW_TITLE
+
+    this.update()
+  }
+
+  // Mini player -> player screen
+  expandPlayer () {
+    console.log('expandPlayer')
+    const state = this.state
+    state.playing.mini = false
+    state.playing.mouseStationarySince = new Date().getTime()
+    const fileSummary = state.getPlayingFileSummary()
+    if (fileSummary) state.window.title = fileSummary.name
+    // Don't resize the window here: it's only fitted once, when a video first
+    // starts playing (see setDimensions in main.js)
+  }
+
+  // Mini player: click to go back to the player screen
+  expandMiniPlayer () {
+    const state = this.state
+    if (!state.playing.mini) return
+    this.playFile(state.playing.infoHash, state.playing.fileIndex)
+  }
+
+  // Player screen <-> mini player
+  toggleMiniPlayer () {
+    const state = this.state
+    if (state.playing.mini) this.expandMiniPlayer()
+    else if (state.location.url() === 'player') dispatch('backToList')
+  }
+
+  // Stops playback wherever it is: the player screen or the mini player
+  stopPlayback () {
+    const state = this.state
+    if (state.location.url() === 'player') {
+      // Leaving the screen runs leavePlayer(), which then closes for real
+      state.playing.closeOnLeave = true
+      dispatch('backToList')
+    } else if (state.playing.mini) {
+      this.closePlayer()
+    }
+    // Don't let Forward bring back a video the user closed
+    state.location.clearForward('player')
+  }
+
+  // Native picture-in-picture: a floating, always-on-top video window
+  togglePictureInPicture () {
+    const state = this.state
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch((err) => console.error(err))
+      return
+    }
+    if (!document.pictureInPictureEnabled) {
+      return dispatch('error', 'Picture-in-picture is not supported')
+    }
+    const video = getMainVideo()
+    if (!video || state.playing.type !== 'video' || state.playing.location !== 'local') return
+
+    video.addEventListener('leavepictureinpicture', () => {
+      state.playing.isPip = false
+      state.playing.pipLeftAt = Date.now()
+      // The video stays where it was (mini or full player). Chromium leaves a
+      // paused video blank after picture-in-picture until it decodes a new
+      // frame, so ask for one by seeking to where it already is.
+      setTimeout(() => {
+        if (video.isConnected && video.paused && Number.isFinite(video.currentTime)) {
+          video.currentTime = video.currentTime // eslint-disable-line no-self-assign
+        }
+        this.update()
+      }, 50)
+      this.update()
+    }, { once: true })
+    video.requestPictureInPicture()
+      .then(() => {
+        state.playing.isPip = true
+        this.update()
+      })
+      .catch((err) => dispatch('error', 'Could not start picture-in-picture: ' + err.message))
+  }
+
+  // The <video> element paused on its own because the picture-in-picture
+  // window was closed. Keep our state in sync, or the next update() would
+  // resume it. (Other pauses, eg. switching files, are ours to manage.)
+  mediaPaused () {
+    const state = this.state
+    const fromPip = state.playing.isPip || Date.now() - (state.playing.pipLeftAt || 0) < 1000
+    const video = getMainVideo()
+    if (fromPip && video && video.paused && !video.ended) this.pause()
+  }
+
   closePlayer () {
     console.log('closePlayer')
+
+    // Close the picture-in-picture window, if any
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch(() => {})
+    }
 
     // Quit any external players, like Chromecast/Airplay/etc or VLC
     const state = this.state
@@ -352,9 +531,6 @@ module.exports = class PlaybackController {
     if (state.playing.location === 'external') {
       ipcRenderer.send('quitExternalPlayer')
     }
-
-    // Save volume (this session only, not in state.saved)
-    state.previousVolume = state.playing.volume
 
     if (!state.playing.isReady) telemetry.logPlayAttempt('abandoned') // user gave up waiting
 
@@ -386,6 +562,11 @@ module.exports = class PlaybackController {
 
     this.update()
   }
+}
+
+// The main <video> element (not the hidden one used for scrubber thumbnails)
+function getMainVideo () {
+  return document.querySelector('.player .letterbox video')
 }
 
 // Checks whether we are connected and already casting

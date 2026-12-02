@@ -11,9 +11,13 @@ const Header = require('../components/header')
 // Perf optimization: Needed immediately, so do not lazy load it below
 const TorrentListPage = require('./torrent-list-page')
 
+// The player itself is rendered by App, outside of the current view, so that
+// the same <video> keeps playing when it shrinks into the mini player
+const PlayerPlaceholder = () => null
+
 const Views = {
   home: createGetter(() => TorrentListPage),
-  player: createGetter(() => require('./player-page')),
+  player: createGetter(() => PlayerPlaceholder),
   'create-torrent': createGetter(() => require('./create-torrent-page')),
   preferences: createGetter(() => require('./preferences-page'))
 }
@@ -63,6 +67,7 @@ class App extends React.Component {
     if (state.window.isFullScreen) cls.push('is-fullscreen')
     if (state.window.isFocused) cls.push('is-focused')
     if (hideControls) cls.push('hide-video-controls')
+    if (state.playing.mini) cls.push('has-mini-player')
 
     if (!darkMuiTheme) {
       darkMuiTheme = getMuiTheme(darkBaseTheme)
@@ -124,8 +129,20 @@ class App extends React.Component {
 
   getView () {
     const state = this.props.state
-    const View = Views[state.location.url()]()
-    return (<View state={state} />)
+    const url = state.location.url()
+    const View = Views[url]()
+
+    // Player screen, or the mini player while browsing other screens. Always in
+    // the same place in the tree, so React never recreates the <video>.
+    const isMini = url !== 'player'
+    const showPlayer = url === 'player' || state.playing.mini
+    let player = null
+    if (showPlayer) {
+      const Player = require('./player-page')
+      player = <Player key='player' state={state} mini={isMini} />
+    }
+
+    return [<View key={'view-' + url} state={state} />, player]
   }
 }
 

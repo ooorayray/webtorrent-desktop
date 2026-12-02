@@ -160,12 +160,39 @@ function setBounds (bounds, maximize) {
   // Assuming we're not maximized or maximizing, set the window size
   if (!willBeMaximized) {
     log(`setBounds: setting bounds to ${JSON.stringify(bounds)}`)
+    const area = screen.getDisplayMatching(main.win.getBounds()).workArea
+
+    // Never make the window bigger than the screen (minus the taskbar/dock),
+    // or the title bar can end up off screen. For content bounds, leave room
+    // for the window frame too. Shrinking keeps the shape (the video's).
+    const winBounds = main.win.getBounds()
+    const contentBounds = main.win.getContentBounds()
+    const frameWidth = bounds.contentBounds ? winBounds.width - contentBounds.width : 0
+    const frameHeight = bounds.contentBounds ? winBounds.height - contentBounds.height : 0
+    const scale = Math.min(1,
+      (area.width - frameWidth) / bounds.width,
+      (area.height - frameHeight) / bounds.height)
+    if (scale < 1) {
+      bounds.width = Math.floor(bounds.width * scale)
+      bounds.height = Math.floor(bounds.height * scale)
+      log(`setBounds: shrunk to fit screen: ${bounds.width}x${bounds.height}`)
+    }
+
+    const outerWidth = bounds.width + frameWidth
+    const outerHeight = bounds.height + frameHeight
     if (bounds.x === null && bounds.y === null) {
       // X and Y not specified? By default, center on current screen
-      const scr = screen.getDisplayMatching(main.win.getBounds())
-      bounds.x = Math.round(scr.bounds.x + (scr.bounds.width / 2) - (bounds.width / 2))
-      bounds.y = Math.round(scr.bounds.y + (scr.bounds.height / 2) - (bounds.height / 2))
+      bounds.x = Math.round(area.x + (area.width / 2) - (outerWidth / 2))
+      bounds.y = Math.round(area.y + (area.height / 2) - (outerHeight / 2))
       log(`setBounds: centered to ${JSON.stringify(bounds)}`)
+    }
+    // Keep the title bar on screen
+    bounds.x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - outerWidth))
+    bounds.y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - outerHeight))
+    if (bounds.contentBounds) {
+      // setContentBounds positions the content area, not the frame
+      bounds.x += Math.round(frameWidth / 2)
+      bounds.y += frameHeight - Math.round(frameWidth / 2)
     }
     // Resize the window's content area (so window border doesn't need to be taken
     // into account)
