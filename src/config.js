@@ -32,6 +32,7 @@ module.exports = {
   APP_WINDOW_TITLE: APP_NAME,
 
   CONFIG_PATH: getConfigPath(),
+  LEGACY_CONFIG_PATH: getLegacyConfigPath(),
 
   DEFAULT_TORRENTS: [
     {
@@ -107,9 +108,20 @@ module.exports = {
 function getConfigPath () {
   if (IS_PORTABLE) {
     return PORTABLE_PATH
+  } else if (process.platform === 'win32' && process.env.APPDATA) {
+    // Not the default %LOCALAPPDATA%\WebTorrent (see getLegacyConfigPath):
+    // that's also where the Squirrel installer puts the app, and running
+    // WebTorrentSetup.exe deletes that whole folder, settings and all
+    return path.join(process.env.APPDATA, APP_NAME)
   } else {
     return path.dirname(appConfig.filePath)
   }
+}
+
+// Where config.json, Torrents and Posters used to live on Windows
+function getLegacyConfigPath () {
+  if (IS_PORTABLE || process.platform !== 'win32') return null
+  return path.dirname(appConfig.filePath)
 }
 
 function getDefaultDownloadPath () {

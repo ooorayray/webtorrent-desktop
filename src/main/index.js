@@ -54,6 +54,7 @@ if (!shouldQuit && !config.IS_PORTABLE) {
 if (shouldQuit) {
   app.quit()
 } else {
+  require('./migrate-config-path')()
   init()
 }
 
