@@ -131,6 +131,21 @@ module.exports = class TagPicker extends React.Component {
             {option.isNew ? <span className='new-label'>New tag: </span> : null}
             {option.tag}
           </span>
+          {option.section === 'Recent'
+            ? (
+              <i
+                className='icon dismiss'
+                title='Remove from recent tags'
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  dispatch('dismissRecentTag', option.tag)
+                }}
+              >
+                close
+              </i>
+              )
+            : null}
           <i className='icon add' title={'Add "' + option.tag + '"'}>add</i>
         </li>
       )

@@ -667,6 +667,13 @@ function renderTagsLine (state, torrentSummary, withFavorite) {
                 onClick={dispatcher('addTag', infoHash, tag)}
               >
                 + {tag}
+                <i
+                  className='icon remove'
+                  title='Remove from suggestions'
+                  onClick={dispatcher('dismissRecentTag', tag)}
+                >
+                  close
+                </i>
               </span>
             ))}
           </span>

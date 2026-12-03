@@ -304,6 +304,7 @@ const dispatchHandlers = {
   importFromFiles: (torrentSummary) => controllers.torrentList().importFromFiles(torrentSummary),
   addTag: (infoHash, tag) => controllers.torrentList().addTag(infoHash, tag),
   removeTag: (infoHash, tag) => controllers.torrentList().removeTag(infoHash, tag),
+  dismissRecentTag: (tag) => controllers.torrentList().dismissRecentTag(tag),
   syncAllFileTags: (infoHash) => controllers.torrentList().syncAllFileTags(infoHash),
   openTagPicker: (infoHash) => controllers.torrentList().openTagPicker(infoHash),
   closeTagPicker: () => controllers.torrentList().closeTagPicker(),

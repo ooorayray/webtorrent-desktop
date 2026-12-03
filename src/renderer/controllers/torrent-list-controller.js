@@ -380,6 +380,12 @@ module.exports = class TorrentListController {
     dispatch('stateSave')
   }
 
+  // Removes a tag from the recent tags and suggestions, until it's used again
+  dismissRecentTag (tag) {
+    Tags.dismissRecentTag(this.state, tag)
+    dispatch('stateSave')
+  }
+
   removeTag (infoHash, tag) {
     const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
     if (!torrentSummary || !Tags.hasTag(torrentSummary.tags, tag)) return

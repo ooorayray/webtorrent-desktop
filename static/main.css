@@ -600,7 +600,7 @@ textarea,
 }
 
 .torrent .tag.suggestion {
-  padding: 0 8px;
+  padding: 0 3px 0 8px;
   background: rgba(0, 0, 0, 0.35);
   border: 1px dashed rgba(255, 255, 255, 0.35);
   opacity: 0.8;
@@ -731,6 +731,23 @@ textarea,
   padding: 3px;
   border-radius: 50%;
   opacity: 0.7;
+}
+
+.tag-picker .option .icon.dismiss {
+  font-size: 15px;
+  padding: 3px;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.tag-picker .option:hover .icon.dismiss,
+.tag-picker .option.highlight .icon.dismiss {
+  opacity: 0.6;
+}
+
+.tag-picker .option .icon.dismiss:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .tag-picker .option:hover .icon.add,

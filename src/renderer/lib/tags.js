@@ -1,14 +1,16 @@
 // Torrent tags: helpers shared by the torrent list and its controller.
 //
 // torrentSummary.tags: ['tag', ...], in the order they were added
-// state.saved.tagHistory: { 'lowercase tag': { tag, lastUsed (ms) } }
+// state.saved.tagHistory: { 'lowercase tag': { tag, lastUsed (ms), dismissed } }
+//   dismissed: removed from the recent tags (and suggestions) until used again
 
 module.exports = {
   cleanTag,
   hasTag,
   getKnownTags,
   getRecentTags,
-  recordTagUse
+  recordTagUse,
+  dismissRecentTag
 }
 
 const MAX_LENGTH = 64
@@ -41,6 +43,7 @@ function getKnownTags (state) {
 // The most recently applied tags, newest first
 function getRecentTags (state, count) {
   return Object.values(state.saved.tagHistory || {})
+    .filter((entry) => !entry.dismissed)
     .sort((a, b) => b.lastUsed - a.lastUsed)
     .slice(0, Math.max(0, count))
     .map((entry) => entry.tag)
@@ -49,4 +52,10 @@ function getRecentTags (state, count) {
 function recordTagUse (state, tag) {
   if (!state.saved.tagHistory) state.saved.tagHistory = {}
   state.saved.tagHistory[tag.toLowerCase()] = { tag, lastUsed: Date.now() }
+}
+
+// Removes a tag from the recent tags. It stays a known tag.
+function dismissRecentTag (state, tag) {
+  const entry = (state.saved.tagHistory || {})[tag.toLowerCase()]
+  if (entry) entry.dismissed = true
 }
