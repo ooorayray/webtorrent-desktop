@@ -223,6 +223,9 @@ function getMenuTemplate () {
         {
           label: 'Play/Pause',
           accelerator: 'Space',
+          // Shown in the menu, but handled by the page (onKeydown), so the key
+          // still types normally in text boxes, eg. search while a mini player plays
+          registerAccelerator: false,
           click: () => windows.main.dispatch('playPause'),
           enabled: false
         },
@@ -232,12 +235,18 @@ function getMenuTemplate () {
         {
           label: 'Skip Next',
           accelerator: 'N',
+          // Shown in the menu, but handled by the page (onKeydown), so the key
+          // still types normally in text boxes, eg. search while a mini player plays
+          registerAccelerator: false,
           click: () => windows.main.dispatch('nextTrack'),
           enabled: false
         },
         {
           label: 'Skip Previous',
           accelerator: 'P',
+          // Shown in the menu, but handled by the page (onKeydown), so the key
+          // still types normally in text boxes, eg. search while a mini player plays
+          registerAccelerator: false,
           click: () => windows.main.dispatch('previousTrack'),
           enabled: false
         },
@@ -317,6 +326,9 @@ function getMenuTemplate () {
         {
           label: 'A-B Loop',
           accelerator: 'B',
+          // Shown in the menu, but handled by the page (onKeydown), so the key
+          // still types normally in text boxes, eg. search while a mini player plays
+          registerAccelerator: false,
           click: () => windows.main.dispatch('toggleABLoop'),
           enabled: false
         },

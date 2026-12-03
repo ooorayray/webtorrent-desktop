@@ -746,7 +746,7 @@ function renderPlayerControls (state) {
         className={'icon pip float-right' + (state.playing.isPip ? ' active' : '')}
         onClick={dispatcher('togglePictureInPicture')}
         role='button'
-        title={state.playing.isPip ? 'Exit picture-in-picture (p)' : 'Picture-in-picture (p)'}
+        title={state.playing.isPip ? 'Exit picture-in-picture (Shift+P)' : 'Picture-in-picture (Shift+P)'}
         aria-label='Picture-in-picture'
       >
         open_in_new
@@ -1061,7 +1061,7 @@ function renderMiniControls (state) {
           ? (
             <i
               className={'icon mini-pip' + (playing.isPip ? ' active' : '')}
-              title={playing.isPip ? 'Exit picture-in-picture (p)' : 'Picture-in-picture (p)'}
+              title={playing.isPip ? 'Exit picture-in-picture (Shift+P)' : 'Picture-in-picture (Shift+P)'}
               role='button'
               aria-label='Picture-in-picture'
               onClick={dispatcher('togglePictureInPicture')}

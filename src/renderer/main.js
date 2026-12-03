@@ -586,6 +586,24 @@ function onKeydown (e) {
     return
   }
 
+  // Single keys shown in the Playback menu (which doesn't register them, so
+  // they don't fire while typing in a text box)
+  const noModifiers = !e.ctrlKey && !e.metaKey && !e.altKey
+  if (noModifiers && controllers.playback().isPlayerActive()) {
+    const menuKeys = {
+      ' ': 'playPause',
+      n: 'nextTrack',
+      p: 'previousTrack',
+      b: 'toggleABLoop'
+    }
+    if (menuKeys[key]) {
+      e.preventDefault() // eg. Space would scroll the list, or click a button
+      dispatch(menuKeys[key])
+      update()
+      return
+    }
+  }
+
   if (key === 'ArrowLeft') {
     dispatch('skip', -5)
   } else if (key === 'ArrowRight') {
@@ -608,7 +626,7 @@ function onKeydown (e) {
     dispatch('toggleFullScreen')
   } else if (key === 'i') {
     dispatch('toggleMiniPlayer')
-  } else if (key === 'p') {
+  } else if (key === 'P') {
     dispatch('togglePictureInPicture')
   } else if (key === 'm') {
     dispatch('addBookmark')
