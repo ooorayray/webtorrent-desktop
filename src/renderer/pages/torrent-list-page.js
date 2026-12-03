@@ -290,7 +290,7 @@ module.exports = class TorrentList extends React.Component {
       ]
     }
     elements.push(
-      <div key='progress-info' className='ellipsis'>
+      <div key='progress-info' className='progress-info ellipsis'>
         {progElems}
       </div>
     )
