@@ -191,6 +191,53 @@ module.exports = class PlaybackController {
     else this.state.playing.jumpToTime = time
   }
 
+  // VLC-style A-B loop. First press marks A, the second marks B and starts
+  // looping between them, the third clears both.
+  toggleABLoop () {
+    const state = this.state
+    if (!this.isPlayerActive() || isCasting(state) || state.playing.location !== 'local') return
+    const media = getMainMedia()
+    const now = media ? media.currentTime : state.playing.currentTime
+    if (!Number.isFinite(now)) return
+
+    const loop = state.playing.loop
+    if (loop.a === null) {
+      loop.a = now
+    } else if (loop.b === null) {
+      if (Math.abs(now - loop.a) < 0.1) return // Too short to loop
+      // B before A: swap them, like VLC
+      loop.b = Math.max(now, loop.a)
+      loop.a = Math.min(now, loop.a)
+      this.watchABLoop()
+    } else {
+      this.clearABLoop()
+    }
+    this.update()
+  }
+
+  clearABLoop () {
+    this.state.playing.loop = { a: null, b: null }
+  }
+
+  // timeupdate only fires about 4 times a second, too coarse to loop at B
+  // precisely, so check often while a loop is set
+  watchABLoop () {
+    if (this.abLoopTimer) return
+    this.abLoopTimer = setInterval(() => {
+      const loop = this.state.playing.loop
+      const media = getMainMedia()
+      if (!loop || loop.a === null || loop.b === null || !media) {
+        clearInterval(this.abLoopTimer)
+        this.abLoopTimer = null
+        return
+      }
+      if (media.currentTime >= loop.b || media.ended) {
+        media.currentTime = loop.a
+        if (!this.state.playing.isPaused && media.paused) media.play().catch(() => {})
+      }
+    }, 20)
+  }
+
   // Show video preview
   preview (x) {
     if (!Number.isFinite(x)) {
@@ -326,6 +373,11 @@ module.exports = class PlaybackController {
     }
 
     torrentSummary.mostRecentFileIndex = index
+
+    // A loop is for one file only
+    if (state.playing.fileIndex !== index || state.playing.infoHash !== infoHash) {
+      this.clearABLoop()
+    }
 
     // update state
     state.playing.infoHash = infoHash
@@ -567,6 +619,11 @@ module.exports = class PlaybackController {
 // The main <video> element (not the hidden one used for scrubber thumbnails)
 function getMainVideo () {
   return document.querySelector('.player .letterbox video')
+}
+
+// The main <video> or <audio> element
+function getMainMedia () {
+  return document.querySelector('.player .letterbox video, .player .letterbox audio')
 }
 
 // Checks whether we are connected and already casting

@@ -296,6 +296,7 @@ const dispatchHandlers = {
   playFile: (infoHash, index) => controllers.playback().playFile(infoHash, index),
   playPause: () => controllers.playback().playPause(),
   nextTrack: () => controllers.playback().nextTrack(),
+  toggleABLoop: () => controllers.playback().toggleABLoop(),
   previousTrack: () => controllers.playback().previousTrack(),
   skip: (time) => controllers.playback().skip(time),
   skipTo: (time) => controllers.playback().skipTo(time),

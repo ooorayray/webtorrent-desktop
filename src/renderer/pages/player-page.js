@@ -242,6 +242,12 @@ function renderMedia (state) {
   }
 
   function onEnded () {
+    // A-B loop with B at the very end: go back to A instead of moving on
+    const loop = state.playing.loop
+    if (loop.a !== null && loop.b !== null) {
+      dispatch('skipTo', loop.a)
+      return
+    }
     if (Playlist.hasNext(state)) {
       dispatch('nextTrack')
     } else {
@@ -640,6 +646,7 @@ function renderPlayerControls (state) {
 
     <div key='playback-bar' className='playback-bar'>
       {renderLoadingBar(state)}
+      {renderABLoopRange(state)}
       <div
         key='cursor'
         className='playback-cursor'
@@ -841,6 +848,29 @@ function renderPlayerControls (state) {
       {currentTimeStr} / {durationStr}
     </span>
   ))
+
+  // A-B loop button: A, then B, then off
+  if (state.playing.location === 'local') {
+    const loop = state.playing.loop
+    const loopState = loop.a === null ? 'off' : loop.b === null ? 'a' : 'on'
+    const loopTitle = {
+      off: 'A-B loop: set point A here (b)',
+      a: `A-B loop: A at ${formatTime(loop.a, state.playing.duration)}. Set point B here (b)`,
+      on: `Looping ${formatTime(loop.a, state.playing.duration)} to ${formatTime(loop.b, state.playing.duration)}. Clear (b)`
+    }[loopState]
+    elements.push((
+      <span
+        key='ab-loop'
+        className={'ab-loop float-left ab-loop-' + loopState}
+        onClick={dispatcher('toggleABLoop')}
+        role='button'
+        title={loopTitle}
+        aria-label={loopTitle}
+      >
+        {loopState === 'a' ? 'A-' : 'A-B'}
+      </span>
+    ))
+  }
 
   // Render playback rate
   if (state.playing.playbackRate !== 1) {
@@ -1093,6 +1123,22 @@ function renderPreview (state) {
 
 // Renders the loading bar. Shows which parts of the torrent are loaded, which
 // can be 'spongey' / non-contiguous
+// Highlights the A-B loop on the progress bar (or just point A, until B is set)
+function renderABLoopRange (state) {
+  const { a, b } = state.playing.loop
+  const duration = state.playing.duration
+  if (a === null || !(duration > 0)) return null
+  const left = 100 * a / duration
+  const width = b === null ? 0 : 100 * (b - a) / duration
+  return (
+    <div
+      key='ab-loop-range'
+      className={'ab-loop-range' + (b === null ? ' only-a' : '')}
+      style={{ left: left + '%', width: width + '%' }}
+    />
+  )
+}
+
 function renderLoadingBar (state) {
   if (config.IS_TEST) return // Don't integration test the loading bar. Screenshots won't match.
 

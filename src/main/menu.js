@@ -34,6 +34,7 @@ function togglePlaybackControls (flag) {
   getMenuItem('Add Subtitles File...').enabled = flag
   getMenuItem('Mini Player').enabled = flag
   getMenuItem('Picture in Picture').enabled = flag
+  getMenuItem('A-B Loop').enabled = flag
 
   if (flag === false) {
     getMenuItem('Skip Next').enabled = false
@@ -302,6 +303,15 @@ function getMenuTemplate () {
           // message isn't, so run it as one
           click: () => windows.main.win && windows.main.win.webContents.executeJavaScript(
             "window.dispatch('togglePictureInPicture')", true),
+          enabled: false
+        },
+        {
+          type: 'separator'
+        },
+        {
+          label: 'A-B Loop',
+          accelerator: 'B',
+          click: () => windows.main.dispatch('toggleABLoop'),
           enabled: false
         },
         {

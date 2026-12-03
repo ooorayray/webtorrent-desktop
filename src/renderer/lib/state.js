@@ -120,7 +120,8 @@ function getDefaultPlayState () {
     mini: false, /* playing in the mini player, while browsing other screens */
     isPip: false, /* video is in a picture-in-picture window */
     closeOnLeave: false, /* leaving the player screen stops playback instead of going mini */
-    windowFitted: false /* the window was already fitted to a video since the player opened */
+    windowFitted: false, /* the window was already fitted to a video since the player opened */
+    loop: { a: null, b: null } /* A-B loop points, in seconds. Loops once both are set */
   }
 }
 
