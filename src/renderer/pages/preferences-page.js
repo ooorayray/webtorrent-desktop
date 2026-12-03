@@ -5,6 +5,7 @@ const colors = require('material-ui/styles/colors')
 const Checkbox = require('material-ui/Checkbox').default
 const RaisedButton = require('material-ui/RaisedButton').default
 const TextField = require('material-ui/TextField').default
+const { RadioButton, RadioButtonGroup } = require('material-ui/RadioButton')
 const Heading = require('../components/heading')
 const PathSelector = require('../components/path-selector')
 
@@ -294,6 +295,24 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'isFileHandler', true)
   }
 
+  torrentBackgroundSelector () {
+    return (
+      <Preference>
+        <p>Background image of each torrent in the list</p>
+        <RadioButtonGroup
+          name='torrentBackground'
+          className='control torrent-background-mode'
+          valueSelected={this.props.state.saved.prefs.torrentBackground || 'show'}
+          onChange={(e, value) => dispatch('updatePreferences', 'torrentBackground', value)}
+        >
+          <RadioButton value='show' label='Show' style={{ display: 'inline-block', width: 'auto', marginRight: 24 }} />
+          <RadioButton value='blur' label='Blur' style={{ display: 'inline-block', width: 'auto', marginRight: 24 }} />
+          <RadioButton value='hide' label='Hide' style={{ display: 'inline-block', width: 'auto' }} />
+        </RadioButtonGroup>
+      </Preference>
+    )
+  }
+
   recentTagsCountField () {
     const count = this.props.state.saved.prefs.recentTagsCount
     return (
@@ -405,6 +424,7 @@ class PreferencesPage extends React.Component {
           {this.setStartupCheckbox()}
           {this.soundNotificationsCheckbox()}
           {this.confirmRemoveTorrentCheckbox()}
+          {this.torrentBackgroundSelector()}
         </PreferencesSection>
         <PreferencesSection title='Tags'>
           {this.recentTagsCountField()}

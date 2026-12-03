@@ -336,6 +336,33 @@ textarea,
   animation: fadein 0.5s;
 }
 
+.torrent.blurred-background {
+  isolation: isolate; /* Keeps the background layer (z-index: -1) inside the row */
+}
+
+.torrent-background {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.torrent-background-image {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(30px);
+  transform: scale(1.25); /* Hides the blur's soft, see-through edges */
+}
+
 .torrent,
 .torrent-placeholder {
   height: 100px;

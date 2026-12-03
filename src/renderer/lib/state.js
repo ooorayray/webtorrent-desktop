@@ -151,6 +151,7 @@ function setupStateSaved () {
       keepWindowSize: false, /* never resize the window to fit a video */
       volume: 1, /* last player volume, in [0, 1] */
       confirmRemoveTorrent: true, /* ask before removing a torrent from the list */
+      torrentBackground: 'show', /* torrent list poster images: 'show', 'blur' or 'hide' */
       recentTagsCount: 5, /* how many recently used tags the tag picker shows */
       writeFileTags: true /* also write tags to the files, through File Meta (Windows) */
     },

@@ -97,12 +97,25 @@ module.exports = class TorrentList extends React.Component {
     const infoHash = torrentSummary.infoHash
     const isSelected = infoHash && state.selectedInfoHash === infoHash
 
-    // Background image: show some nice visuals, like a frame from the movie, if possible
+    // Background image: show some nice visuals, like a frame from the movie, if possible.
+    // Preference: show it as is, blurred, or not at all
     const style = {}
-    if (torrentSummary.posterFileName) {
+    const backgroundMode = state.saved.prefs.torrentBackground || 'show'
+    let blurredBackground = null
+    if (torrentSummary.posterFileName && backgroundMode !== 'hide') {
       const gradient = 'linear-gradient(to bottom, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.4) 100%)'
       const posterPath = TorrentSummary.getPosterPath(torrentSummary)
-      style.backgroundImage = `${gradient}, url('${posterPath}')`
+      const backgroundImage = `${gradient}, url('${posterPath}')`
+      if (backgroundMode === 'blur') {
+        // A layer of its own: blurring the row itself would blur its text too
+        blurredBackground = (
+          <div key='background' className='torrent-background'>
+            <div className='torrent-background-image' style={{ backgroundImage }} />
+          </div>
+        )
+      } else {
+        style.backgroundImage = backgroundImage
+      }
     }
 
     // Foreground: name of the torrent, basic info like size, play button,
@@ -111,6 +124,7 @@ module.exports = class TorrentList extends React.Component {
     if (isSelected) classes.push('selected')
     if (!infoHash) classes.push('disabled')
     if (torrentSummary.favorite) classes.push('is-favorite')
+    if (blurredBackground) classes.push('blurred-background')
     if (Bookmarks.getBookmarks(torrentSummary).length > 0) classes.push('has-bookmarks')
     if (isTagPickerOpen(state, torrentSummary)) classes.push('tag-picker-open')
     if (!torrentSummary.torrentKey) throw new Error('Missing torrentKey')
@@ -123,6 +137,7 @@ module.exports = class TorrentList extends React.Component {
         onContextMenu={infoHash && dispatcher('openTorrentContextMenu', infoHash)}
         onClick={infoHash && dispatcher('toggleSelectTorrent', infoHash)}
       >
+        {blurredBackground}
         {this.renderTorrentMetadata(torrentSummary, renderTagsLine(state, torrentSummary, true))}
         {infoHash ? this.renderTorrentButtons(torrentSummary) : null}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
