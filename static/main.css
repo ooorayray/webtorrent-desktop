@@ -583,41 +583,21 @@ textarea,
   cursor: pointer;
 }
 
-.torrent input.tag-rename {
-  cursor: text;
-  height: 22px;
-  box-sizing: border-box;
-  padding: 0 8px;
-  border: 1px solid #9af;
-  border-radius: 11px;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 12px;
-  outline: none;
-}
-
 .torrent .tag:hover {
   background: rgba(100, 140, 255, 0.65);
 }
 
-.torrent .tag .icon.remove,
-.torrent .tag .icon.edit {
+.torrent .tag .icon.remove {
   font-size: 13px;
   margin-left: 2px;
   opacity: 0;
 }
 
-.torrent .tag .icon.edit {
-  margin-left: 4px;
-}
-
-.torrent .tag:hover .icon.remove,
-.torrent .tag:hover .icon.edit {
+.torrent .tag:hover .icon.remove {
   opacity: 0.7;
 }
 
-.torrent .tag .icon.remove:hover,
-.torrent .tag .icon.edit:hover {
+.torrent .tag .icon.remove:hover {
   opacity: 1;
 }
 
