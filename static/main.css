@@ -645,8 +645,49 @@ textarea,
   background: rgba(100, 140, 255, 0.35);
 }
 
-.torrent.compact .tags-line {
-  margin: -4px 10px 6px 82px;
+.torrent-compact-row .col-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.torrent-compact-row .name-text {
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+
+.torrent .compact-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 2 auto; /* Shrinks before the name does */
+  min-width: 0;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.torrent .compact-tags .tags {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.torrent .compact-tags .add-tags-wrap {
+  flex-shrink: 0;
+}
+
+.torrent .compact-tags .add-tags {
+  height: 20px;
+  border-radius: 10px;
+  visibility: hidden;
+}
+
+.torrent.compact:hover .compact-tags .add-tags,
+.torrent.compact.selected .compact-tags .add-tags,
+.torrent .compact-tags .add-tags.active {
+  visibility: visible;
 }
 
 /* The "+ Tags" dropdown */

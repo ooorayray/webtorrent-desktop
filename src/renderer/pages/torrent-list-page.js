@@ -192,11 +192,6 @@ module.exports = class TorrentList extends React.Component {
     const bookmarks = renderBookmarks(torrentSummary)
     if (bookmarks) classes.push('has-bookmarks')
     if (isTagPickerOpen(state, torrentSummary)) classes.push('tag-picker-open')
-    // A line of tags, if it has any (or to add some, once selected)
-    const hasTags = (torrentSummary.tags || []).length > 0
-    const tagsLine = hasTags || isSelected || isTagPickerOpen(state, torrentSummary)
-      ? renderTagsLine(state, torrentSummary)
-      : null
 
     const name = torrentSummary.name || 'Loading torrent...'
     const status = getListStatus(torrentSummary)
@@ -239,7 +234,10 @@ module.exports = class TorrentList extends React.Component {
           <div className='col col-toggle'>
             {infoHash && !torrentSummary.error ? renderTorrentCheckbox(torrentSummary) : null}
           </div>
-          <div className='col col-name ellipsis' title={name}>{name}</div>
+          <div className='col col-name'>
+            <span className='name-text ellipsis' title={name}>{name}</span>
+            {renderCompactTags(state, torrentSummary)}
+          </div>
           <div className={'col col-status ellipsis status-' + status.key}>
             {status.label}
             {torrentSummary.error ? renderRetryButton(torrentSummary) : null}
@@ -267,7 +265,6 @@ module.exports = class TorrentList extends React.Component {
               : null}
           </div>
         </div>
-        {tagsLine}
         {bookmarks}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
       </div>
@@ -621,40 +618,8 @@ function renderTagsLine (state, torrentSummary, withFavorite) {
   return (
     <div key='tags' className='tags-line' onClick={stopPropagation}>
       {withFavorite ? renderFavoriteButton(torrentSummary) : null}
-      {tags.length > 0
-        ? (
-          <span className='tags'>
-            {tags.map((tag) => (
-              <span
-                key={tag}
-                className='tag'
-                title={'Search for "' + tag + '"'}
-                onClick={dispatcher('setSearchQuery', tag)}
-              >
-                {tag}
-                <i
-                  className='icon remove'
-                  title='Remove tag'
-                  onClick={dispatcher('removeTag', infoHash, tag)}
-                >
-                  close
-                </i>
-              </span>
-            ))}
-          </span>
-          )
-        : null}
-      <span className='add-tags-wrap'>
-        <span
-          className={'add-tags' + (isOpen ? ' active' : '')}
-          role='button'
-          title='Add tags'
-          onClick={dispatcher(isOpen ? 'closeTagPicker' : 'openTagPicker', infoHash)}
-        >
-          <i className='icon'>add</i>Tags
-        </span>
-        {isOpen ? <TagPicker state={state} torrentSummary={torrentSummary} /> : null}
-      </span>
+      {renderTagChips(torrentSummary)}
+      {renderAddTagsButton(state, torrentSummary, isOpen)}
       {suggested.length > 0
         ? (
           <span className='suggested-tags'>
@@ -680,6 +645,62 @@ function renderTagsLine (state, torrentSummary, withFavorite) {
           )
         : null}
     </div>
+  )
+}
+
+// Compact list: the torrent's tags after its name, and a "+ Tags" button
+// (shown on hover). The dropdown lists the recent tags, so no suggestions here.
+function renderCompactTags (state, torrentSummary) {
+  if (!torrentSummary.infoHash) return null
+  return (
+    <span className='compact-tags' onClick={stopPropagation}>
+      {renderTagChips(torrentSummary)}
+      {renderAddTagsButton(state, torrentSummary, isTagPickerOpen(state, torrentSummary))}
+    </span>
+  )
+}
+
+function renderTagChips (torrentSummary) {
+  const infoHash = torrentSummary.infoHash
+  const tags = torrentSummary.tags || []
+  if (tags.length === 0) return null
+  return (
+    <span className='tags'>
+      {tags.map((tag) => (
+        <span
+          key={tag}
+          className='tag'
+          title={'Search for "' + tag + '"'}
+          onClick={dispatcher('setSearchQuery', tag)}
+        >
+          {tag}
+          <i
+            className='icon remove'
+            title='Remove tag'
+            onClick={dispatcher('removeTag', infoHash, tag)}
+          >
+            close
+          </i>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function renderAddTagsButton (state, torrentSummary, isOpen) {
+  const infoHash = torrentSummary.infoHash
+  return (
+    <span className='add-tags-wrap'>
+      <span
+        className={'add-tags' + (isOpen ? ' active' : '')}
+        role='button'
+        title='Add tags'
+        onClick={dispatcher(isOpen ? 'closeTagPicker' : 'openTagPicker', infoHash)}
+      >
+        <i className='icon'>add</i>Tags
+      </span>
+      {isOpen ? <TagPicker state={state} torrentSummary={torrentSummary} /> : null}
+    </span>
   )
 }
 
