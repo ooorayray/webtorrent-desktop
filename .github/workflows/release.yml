@@ -81,11 +81,17 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           ls -l dist
-          gh release create "v$VERSION" \
-            dist/RELEASES \
-            dist/*.nupkg \
-            dist/*.exe \
-            dist/*.zip \
+          # The updater needs RELEASES and the .nupkg; Setup.exe is for new
+          # installs. The portable .zip is attached when the build made one.
+          shopt -s nullglob
+          FILES=(dist/RELEASES dist/*.nupkg dist/*.exe dist/*.zip)
+          NUPKGS=(dist/*.nupkg)
+          SETUPS=(dist/*.exe)
+          if [ ! -f dist/RELEASES ] || [ ${#NUPKGS[@]} -eq 0 ] || [ ${#SETUPS[@]} -eq 0 ]; then
+            echo "The build is missing RELEASES, the .nupkg or Setup.exe"
+            exit 1
+          fi
+          gh release create "v$VERSION" "${FILES[@]}" \
             --target "$GITHUB_SHA" \
             --title "WebTorrent v$VERSION" \
             --generate-notes
