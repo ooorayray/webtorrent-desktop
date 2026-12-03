@@ -10,6 +10,7 @@ const { dispatch, dispatcher } = require('../lib/dispatcher')
 const config = require('../../config')
 const { calculateEta } = require('../lib/time')
 const PreviewFrames = require('../lib/preview-frames')
+const Bookmarks = require('../lib/bookmarks')
 
 // Shows a streaming video player. Standard features + Chromecast + Airplay
 module.exports = class Player extends React.Component {
@@ -647,6 +648,7 @@ function renderPlayerControls (state) {
     <div key='playback-bar' className='playback-bar'>
       {renderLoadingBar(state)}
       {renderABLoopRange(state)}
+      {renderBookmarkTicks(state)}
       <div
         key='cursor'
         className='playback-cursor'
@@ -704,6 +706,23 @@ function renderPlayerControls (state) {
       {state.window.isFullScreen ? 'fullscreen_exit' : 'fullscreen'}
     </i>
   ]
+
+  // Bookmark this moment
+  const torrentSummary = state.getPlayingTorrentSummary()
+  const nearBookmark = torrentSummary && Bookmarks.getBookmarks(torrentSummary, state.playing.fileIndex)
+    .some((b) => Math.abs(b.time - state.playing.currentTime) < 1)
+  elements.push(
+    <i
+      key='bookmark'
+      className={'icon bookmark float-right' + (nearBookmark ? ' active' : '')}
+      onClick={dispatcher('addBookmark')}
+      role='button'
+      title='Bookmark this moment (m)'
+      aria-label='Bookmark this moment'
+    >
+      {nearBookmark ? 'bookmark' : 'bookmark_border'}
+    </i>
+  )
 
   // Shrink into the mini player, and keep browsing
   elements.push(
@@ -1123,6 +1142,22 @@ function renderPreview (state) {
 
 // Renders the loading bar. Shows which parts of the torrent are loaded, which
 // can be 'spongey' / non-contiguous
+// Bookmarks of the playing file, as clickable marks on the progress bar
+function renderBookmarkTicks (state) {
+  const torrentSummary = state.getPlayingTorrentSummary()
+  const duration = state.playing.duration
+  if (!torrentSummary || !(duration > 0)) return null
+  return Bookmarks.getBookmarks(torrentSummary, state.playing.fileIndex).map((b) => (
+    <div
+      key={'bookmark-' + b.id}
+      className='bookmark-tick'
+      style={{ left: (100 * b.time / duration) + '%' }}
+      title={'Bookmark at ' + formatTime(b.time, duration)}
+      onClick={dispatcher('skipTo', b.time)}
+    />
+  ))
+}
+
 // Highlights the A-B loop on the progress bar (or just point A, until B is set)
 function renderABLoopRange (state) {
   const { a, b } = state.playing.loop

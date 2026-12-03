@@ -76,6 +76,9 @@ module.exports = class TorrentController {
     }
     dispatch('update')
 
+    // Bookmarks saved in the downloaded files, eg. if the torrent was re-added
+    dispatch('importBookmarks', torrentSummary)
+
     // Save the .torrent file, if it hasn't been saved already
     if (!torrentSummary.torrentFileName) ipcRenderer.send('wt-save-torrent-file', torrentKey)
 

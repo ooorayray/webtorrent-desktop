@@ -202,6 +202,9 @@ function delayedInit () {
   // Give torrents added by older versions a "date added"
   controllers.torrentList().backfillDateAdded()
 
+  // Bookmarks saved in the downloaded files (for paused torrents too)
+  controllers.torrentList().importAllBookmarks()
+
   // ...window visibility state.
   document.addEventListener('webkitvisibilitychange', onVisibilityChange)
   onVisibilityChange()
@@ -293,7 +296,12 @@ const dispatchHandlers = {
   resumePausedTorrents: () => controllers.torrentList().resumePausedTorrents(),
 
   // Playback
-  playFile: (infoHash, index) => controllers.playback().playFile(infoHash, index),
+  playFile: (infoHash, index, startTime) =>
+    controllers.playback().playFile(infoHash, index, startTime),
+  addBookmark: () => controllers.playback().addBookmark(),
+  playBookmark: (infoHash, id) => controllers.torrentList().playBookmark(infoHash, id),
+  removeBookmark: (infoHash, id) => controllers.torrentList().removeBookmark(infoHash, id),
+  importBookmarks: (torrentSummary) => controllers.torrentList().importBookmarks(torrentSummary),
   playPause: () => controllers.playback().playPause(),
   nextTrack: () => controllers.playback().nextTrack(),
   toggleABLoop: () => controllers.playback().toggleABLoop(),
@@ -602,6 +610,8 @@ function onKeydown (e) {
     dispatch('toggleMiniPlayer')
   } else if (key === 'p') {
     dispatch('togglePictureInPicture')
+  } else if (key === 'm') {
+    dispatch('addBookmark')
   }
 
   update()

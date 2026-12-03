@@ -498,6 +498,85 @@ textarea,
 }
 
 /*
+ * TORRENT LIST: BOOKMARKS
+ */
+
+.torrent.has-bookmarks:not(.compact):not(.selected) {
+  height: 130px;
+}
+
+.torrent.has-bookmarks:not(.compact) .torrent-details {
+  padding-top: calc(8em + 30px);
+}
+
+.torrent .bookmarks {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+.torrent .bookmarks::-webkit-scrollbar {
+  height: 4px;
+}
+
+.torrent .bookmarks::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+}
+
+.torrent .bookmark {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 4px 0 6px;
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.torrent .bookmark:hover {
+  background: rgba(255, 204, 51, 0.3);
+}
+
+.torrent .bookmark .icon {
+  font-size: 14px;
+  color: #fc3;
+  margin-right: 3px;
+}
+
+.torrent .bookmark .bookmark-file {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 5px;
+  opacity: 0.8;
+}
+
+.torrent .bookmark .icon.remove {
+  color: inherit;
+  margin: 0 0 0 3px;
+  opacity: 0;
+}
+
+.torrent .bookmark:hover .icon.remove {
+  opacity: 0.7;
+}
+
+.torrent .bookmark .icon.remove:hover {
+  opacity: 1;
+}
+
+.torrent.compact .bookmarks {
+  margin: -4px 10px 6px 82px;
+}
+
+/*
  * TORRENT LIST: FAVORITES
  */
 
@@ -1173,6 +1252,33 @@ body.drag .app::after {
 
 .player .controls .volume-slider:focus {
   outline: none;
+}
+
+/* Bookmarks on the progress bar */
+.player .controls .bookmark-tick {
+  position: absolute;
+  top: -9px;
+  width: 4px;
+  height: 9px;
+  margin-left: -2px;
+  background-color: #fc3;
+  border-radius: 1px;
+  cursor: pointer;
+  z-index: 1;
+  -webkit-app-region: no-drag;
+}
+
+.player .controls .bookmark-tick:hover {
+  transform: scale(1.5);
+}
+
+.player .controls .icon.bookmark {
+  font-size: 24px;
+  margin-top: 7px;
+}
+
+.player .controls .icon.bookmark.active {
+  color: #fc3;
 }
 
 /* A-B loop */

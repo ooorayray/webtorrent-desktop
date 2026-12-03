@@ -7,6 +7,7 @@ const { dispatch } = require('../lib/dispatcher')
 const { TorrentKeyNotFoundError } = require('../lib/errors')
 const sound = require('../lib/sound')
 const TorrentSummary = require('../lib/torrent-summary')
+const Bookmarks = require('../lib/bookmarks')
 
 const instantIoRegex = /^(https:\/\/)?instant\.io\/#/
 
@@ -320,6 +321,33 @@ module.exports = class TorrentListController {
     if (torrentSummary.status !== 'paused') {
       ipcRenderer.send('wt-select-files', infoHash, torrentSummary.selections)
     }
+  }
+
+  playBookmark (infoHash, id) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    const bookmark = torrentSummary && (torrentSummary.bookmarks || []).find((b) => b.id === id)
+    if (!bookmark) return
+    dispatch('playFile', infoHash, bookmark.fileIndex, bookmark.time)
+  }
+
+  removeBookmark (infoHash, id) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    if (torrentSummary && Bookmarks.removeBookmark(torrentSummary, id)) {
+      dispatch('stateSave')
+    }
+  }
+
+  // Brings back bookmarks saved in the downloaded files themselves
+  importBookmarks (torrentSummary) {
+    Bookmarks.importFromFiles(torrentSummary, (added) => {
+      if (!added) return
+      dispatch('stateSave')
+      dispatch('update')
+    })
+  }
+
+  importAllBookmarks () {
+    this.state.saved.torrents.forEach((ts) => this.importBookmarks(ts))
   }
 
   confirmDeleteTorrent (infoHash, deleteData) {

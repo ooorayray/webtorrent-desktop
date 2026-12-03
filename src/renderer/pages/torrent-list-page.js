@@ -9,6 +9,7 @@ const TorrentPlayer = require('../lib/torrent-player')
 const { dispatch, dispatcher } = require('../lib/dispatcher')
 const { calculateEta } = require('../lib/time')
 const Search = require('../lib/search')
+const Bookmarks = require('../lib/bookmarks')
 
 module.exports = class TorrentList extends React.Component {
   render () {
@@ -108,6 +109,7 @@ module.exports = class TorrentList extends React.Component {
     if (isSelected) classes.push('selected')
     if (!infoHash) classes.push('disabled')
     if (torrentSummary.favorite) classes.push('is-favorite')
+    if (Bookmarks.getBookmarks(torrentSummary).length > 0) classes.push('has-bookmarks')
     if (!torrentSummary.torrentKey) throw new Error('Missing torrentKey')
     return (
       <div
@@ -170,6 +172,8 @@ module.exports = class TorrentList extends React.Component {
     if (isSelected) classes.push('selected')
     if (!infoHash) classes.push('disabled')
     if (torrentSummary.error) classes.push('error')
+    const bookmarks = renderBookmarks(torrentSummary)
+    if (bookmarks) classes.push('has-bookmarks')
 
     const name = torrentSummary.name || 'Loading torrent...'
     const status = getListStatus(torrentSummary)
@@ -240,6 +244,7 @@ module.exports = class TorrentList extends React.Component {
               : null}
           </div>
         </div>
+        {bookmarks}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
       </div>
     )
@@ -279,6 +284,9 @@ module.exports = class TorrentList extends React.Component {
         {progElems}
       </div>
     )
+
+    const bookmarks = renderBookmarks(torrentSummary)
+    if (bookmarks) elements.push(bookmarks)
 
     return (<div key='metadata' className='metadata'>{elements}</div>)
 
@@ -567,6 +575,55 @@ function getErrorMessage (torrentSummary) {
       Error {renderRetryButton(torrentSummary)}
     </span>
   )
+}
+
+// Bookmarked moments, in one horizontal line. Click one to play from there.
+function renderBookmarks (torrentSummary) {
+  const infoHash = torrentSummary.infoHash
+  const bookmarks = Bookmarks.getBookmarks(torrentSummary)
+  if (!infoHash || bookmarks.length === 0) return null
+  const isMultiFile = new Set(bookmarks.map((b) => b.fileIndex)).size > 1 ||
+    (torrentSummary.files || []).filter(TorrentPlayer.isPlayable).length > 1
+
+  return (
+    <div key='bookmarks' className='bookmarks' onClick={stopPropagation}>
+      {bookmarks.map((b) => {
+        const file = (torrentSummary.files || [])[b.fileIndex] || {}
+        const time = formatTimestamp(b.time, file.duration)
+        const fileName = file.name ? file.name.replace(/\.[^.]+$/, '') : ''
+        const title = (file.name ? file.name + ' at ' : '') + time
+        return (
+          <span
+            key={b.id}
+            className='bookmark'
+            title={'Play ' + title}
+            onClick={dispatcher('playBookmark', infoHash, b.id)}
+          >
+            <i className='icon'>bookmark</i>
+            {isMultiFile && fileName ? <span className='bookmark-file'>{fileName}</span> : null}
+            <span className='bookmark-time'>{time}</span>
+            <i
+              className='icon remove'
+              title='Remove bookmark'
+              onClick={dispatcher('removeBookmark', infoHash, b.id)}
+            >
+              close
+            </i>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+// 75.3 -> "1:15", 3725 -> "1:02:05"
+function formatTimestamp (time, duration) {
+  const hours = Math.floor(time / 3600)
+  const minutes = Math.floor((time % 3600) / 60)
+  const seconds = Math.floor(time % 60)
+  const pad = (n) => (n < 10 ? '0' : '') + n
+  if (hours > 0 || duration >= 3600) return hours + ':' + pad(minutes) + ':' + pad(seconds)
+  return minutes + ':' + pad(seconds)
 }
 
 function renderRetryButton (torrentSummary) {

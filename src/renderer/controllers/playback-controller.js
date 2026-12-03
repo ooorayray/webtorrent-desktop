@@ -9,6 +9,7 @@ const sound = require('../lib/sound')
 const TorrentPlayer = require('../lib/torrent-player')
 const TorrentSummary = require('../lib/torrent-summary')
 const Playlist = require('../lib/playlist')
+const Bookmarks = require('../lib/bookmarks')
 const State = require('../lib/state')
 
 // Controls playback of torrents and files within torrents
@@ -24,7 +25,8 @@ module.exports = class PlaybackController {
   // * Start torrenting, if necessary
   // * Stream, if not already fully downloaded
   // * If no file index is provided, restore the most recently viewed file or autoplay the first
-  playFile (infoHash, index /* optional */) {
+  // * If startTime (seconds) is given, start exactly there (eg. a bookmark)
+  playFile (infoHash, index /* optional */, startTime /* optional */) {
     const state = this.state
 
     // Something is playing in the mini player. Same file (or same torrent with
@@ -40,7 +42,7 @@ module.exports = class PlaybackController {
       this.updatePlayer(infoHash, index, false, (err) => {
         if (err) dispatch('error', err)
         else this.play()
-      })
+      }, startTime)
     } else {
       let initialized = false
       state.location.go({
@@ -54,6 +56,10 @@ module.exports = class PlaybackController {
             // and no other screen (or video) could be opened again
             try {
               this.expandPlayer()
+              if (Number.isFinite(startTime)) {
+                this.skipTo(startTime)
+                this.play()
+              }
             } catch (err) {
               console.error(err)
             }
@@ -80,7 +86,7 @@ module.exports = class PlaybackController {
             this.openPlayer(infoHash, index, (err) => {
               if (!err) this.play()
               done(err)
-            })
+            }, startTime)
           } catch (err) {
             console.error(err)
             done(err)
@@ -215,6 +221,20 @@ module.exports = class PlaybackController {
     this.update()
   }
 
+  // Bookmarks the current position of the playing file
+  addBookmark () {
+    const state = this.state
+    if (!this.isPlayerActive() || state.playing.fileIndex === null) return
+    const torrentSummary = TorrentSummary.getByKey(state, state.playing.infoHash)
+    if (!torrentSummary) return
+    const media = getMainMedia()
+    const time = media && !isCasting(state) ? media.currentTime : state.playing.currentTime
+    if (Bookmarks.addBookmark(torrentSummary, state.playing.fileIndex, time)) {
+      dispatch('stateSave')
+    }
+    this.update()
+  }
+
   clearABLoop () {
     this.state.playing.loop = { a: null, b: null }
   }
@@ -319,7 +339,7 @@ module.exports = class PlaybackController {
   }
 
   // Opens the video player to a specific torrent
-  openPlayer (infoHash, index, cb) {
+  openPlayer (infoHash, index, cb, startTime) {
     const state = this.state
     const torrentSummary = TorrentSummary.getByKey(state, infoHash)
 
@@ -335,7 +355,7 @@ module.exports = class PlaybackController {
 
     this.startServer(torrentSummary)
     ipcRenderer.send('onPlayerOpen')
-    this.updatePlayer(infoHash, index, true, cb)
+    this.updatePlayer(infoHash, index, true, cb, startTime)
   }
 
   // Starts WebTorrent server for media streaming
@@ -361,7 +381,7 @@ module.exports = class PlaybackController {
   }
 
   // Called each time the current file changes
-  updatePlayer (infoHash, index, resume, cb) {
+  updatePlayer (infoHash, index, resume, cb, startTime) {
     const state = this.state
 
     const torrentSummary = TorrentSummary.getByKey(state, infoHash)
@@ -398,6 +418,7 @@ module.exports = class PlaybackController {
         jumpToTime = fileSummary.currentTime
       }
     }
+    if (Number.isFinite(startTime)) jumpToTime = startTime
     state.playing.jumpToTime = jumpToTime
 
     // if it's audio, parse out the metadata (artist, title, etc)

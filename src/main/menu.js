@@ -35,6 +35,7 @@ function togglePlaybackControls (flag) {
   getMenuItem('Mini Player').enabled = flag
   getMenuItem('Picture in Picture').enabled = flag
   getMenuItem('A-B Loop').enabled = flag
+  getMenuItem('Add Bookmark').enabled = flag
 
   if (flag === false) {
     getMenuItem('Skip Next').enabled = false
@@ -307,6 +308,11 @@ function getMenuTemplate () {
         },
         {
           type: 'separator'
+        },
+        {
+          label: 'Add Bookmark',
+          click: () => windows.main.dispatch('addBookmark'),
+          enabled: false
         },
         {
           label: 'A-B Loop',
