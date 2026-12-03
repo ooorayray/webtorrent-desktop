@@ -12,6 +12,7 @@ const Search = require('../lib/search')
 const Bookmarks = require('../lib/bookmarks')
 const Tags = require('../lib/tags')
 const TagPicker = require('../components/tag-picker')
+const TagChip = require('../components/tag-chip')
 
 module.exports = class TorrentList extends React.Component {
   render () {
@@ -666,23 +667,7 @@ function renderTagChips (torrentSummary) {
   if (tags.length === 0) return null
   return (
     <span className='tags'>
-      {tags.map((tag) => (
-        <span
-          key={tag}
-          className='tag'
-          title={'Search for "' + tag + '"'}
-          onClick={dispatcher('setSearchQuery', tag)}
-        >
-          {tag}
-          <i
-            className='icon remove'
-            title='Remove tag'
-            onClick={dispatcher('removeTag', infoHash, tag)}
-          >
-            close
-          </i>
-        </span>
-      ))}
+      {tags.map((tag) => <TagChip key={tag} tag={tag} infoHash={infoHash} />)}
     </span>
   )
 }

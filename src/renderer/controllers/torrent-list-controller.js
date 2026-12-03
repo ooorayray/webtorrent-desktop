@@ -380,6 +380,42 @@ module.exports = class TorrentListController {
     dispatch('stateSave')
   }
 
+  // Renames a tag on every torrent that has it, and on their files.
+  // Renaming onto an existing tag merges the two.
+  renameTag (oldTag, newTag) {
+    newTag = Tags.cleanTag(newTag)
+    if (!oldTag || !newTag || newTag === oldTag) return
+    const oldLower = oldTag.toLowerCase()
+    const newLower = newTag.toLowerCase()
+    for (const ts of this.state.saved.torrents) {
+      if (!Tags.hasTag(ts.tags, oldTag)) continue
+      const renamed = []
+      for (const tag of ts.tags) {
+        const t = tag.toLowerCase() === oldLower ? newTag : tag
+        if (!Tags.hasTag(renamed, t)) renamed.push(t)
+      }
+      ts.tags = renamed
+      // Only the case changed: adding the new spelling replaces the old one
+      this.syncFileTags(ts, [newTag], oldLower === newLower ? [] : [oldTag])
+    }
+    Tags.renameInHistory(this.state, oldTag, newTag)
+    if (this.state.search.query.trim().toLowerCase() === oldLower) {
+      dispatch('setSearchQuery', newTag)
+    }
+    dispatch('stateSave')
+  }
+
+  // Removes a tag from every torrent, and their files, and forgets it
+  deleteTagEverywhere (tag) {
+    for (const ts of this.state.saved.torrents) {
+      if (!Tags.hasTag(ts.tags, tag)) continue
+      ts.tags = ts.tags.filter((t) => t.toLowerCase() !== tag.toLowerCase())
+      this.syncFileTags(ts, [], [tag])
+    }
+    Tags.forget(this.state, tag)
+    dispatch('stateSave')
+  }
+
   // Removes a tag from the recent tags and suggestions, until it's used again
   dismissRecentTag (tag) {
     Tags.dismissRecentTag(this.state, tag)

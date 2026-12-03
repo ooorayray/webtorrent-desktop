@@ -153,10 +153,16 @@ foreach ($f in @($job.files)) {
     $sizeBefore = (Get-Item -LiteralPath $f.path).Length
     $current = [WebTorrentFileTags]::Read($f.path)
     $remove = @($f.remove | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() })
+    $add = @($f.add | Where-Object { $_ })
     $tags = New-Object System.Collections.Generic.List[string]
-    foreach ($t in @($current) + @($f.add)) {
+    foreach ($t in @($current)) {
       if (-not $t) { continue }
       if ($remove -contains $t.ToLowerInvariant()) { continue }
+      # Added tags win, so renaming "foo" to "Foo" changes the spelling
+      if ($add | Where-Object { $_ -ieq $t }) { continue }
+      if (-not ($tags | Where-Object { $_ -ieq $t })) { $tags.Add($t) }
+    }
+    foreach ($t in $add) {
       if (-not ($tags | Where-Object { $_ -ieq $t })) { $tags.Add($t) }
     }
     $result.tags = [WebTorrentFileTags]::Write($f.path, $tags.ToArray())

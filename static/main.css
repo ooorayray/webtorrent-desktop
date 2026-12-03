@@ -581,6 +581,19 @@ textarea,
   cursor: pointer;
 }
 
+.torrent input.tag-rename {
+  cursor: text;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid #9af;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 12px;
+  outline: none;
+}
+
 .torrent .tag:hover {
   background: rgba(100, 140, 255, 0.65);
 }
@@ -774,7 +787,8 @@ textarea,
   opacity: 0.7;
 }
 
-.tag-picker .option .icon.dismiss {
+.tag-picker .option .icon.dismiss,
+.tag-picker .option .icon.delete {
   font-size: 15px;
   padding: 3px;
   border-radius: 50%;
@@ -782,13 +796,61 @@ textarea,
 }
 
 .tag-picker .option:hover .icon.dismiss,
-.tag-picker .option.highlight .icon.dismiss {
+.tag-picker .option.highlight .icon.dismiss,
+.tag-picker .option:hover .icon.delete,
+.tag-picker .option.highlight .icon.delete {
   opacity: 0.6;
 }
 
-.tag-picker .option .icon.dismiss:hover {
+.tag-picker .option .icon.dismiss:hover,
+.tag-picker .option .icon.delete:hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.12);
+}
+
+.tag-picker .option .icon.delete:hover {
+  color: #f88;
+}
+
+.tag-picker .option-label {
+  cursor: text;
+}
+
+.tag-picker .option.renaming {
+  padding: 0 6px;
+}
+
+.tag-picker .option input.rename {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 6px;
+}
+
+.tag-picker .option.confirm-delete {
+  gap: 6px;
+  padding-right: 6px;
+  background: rgba(255, 80, 80, 0.15);
+}
+
+.tag-picker .confirm-button {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.tag-picker .confirm-button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tag-picker .confirm-button.danger {
+  background: rgba(220, 60, 60, 0.7);
+}
+
+.tag-picker .confirm-button.danger:hover {
+  background: rgba(240, 70, 70, 0.9);
 }
 
 .tag-picker .option:hover .icon.add,

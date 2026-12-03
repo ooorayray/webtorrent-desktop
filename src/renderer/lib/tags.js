@@ -10,7 +10,10 @@ module.exports = {
   getKnownTags,
   getRecentTags,
   recordTagUse,
-  dismissRecentTag
+  dismissRecentTag,
+  renameInHistory,
+  forget,
+  countTorrents
 }
 
 const MAX_LENGTH = 64
@@ -52,6 +55,28 @@ function getRecentTags (state, count) {
 function recordTagUse (state, tag) {
   if (!state.saved.tagHistory) state.saved.tagHistory = {}
   state.saved.tagHistory[tag.toLowerCase()] = { tag, lastUsed: Date.now() }
+}
+
+// Moves a tag's history entry to its new name, merging with the new name's own
+function renameInHistory (state, oldTag, newTag) {
+  const history = state.saved.tagHistory || (state.saved.tagHistory = {})
+  const oldEntry = history[oldTag.toLowerCase()]
+  const newEntry = history[newTag.toLowerCase()]
+  delete history[oldTag.toLowerCase()]
+  const latest = [oldEntry, newEntry].filter(Boolean)
+    .sort((a, b) => b.lastUsed - a.lastUsed)[0]
+  if (latest) {
+    history[newTag.toLowerCase()] = { tag: newTag, lastUsed: latest.lastUsed, dismissed: !!latest.dismissed }
+  }
+}
+
+// Removes a tag from the history (no longer known, unless a torrent has it)
+function forget (state, tag) {
+  if (state.saved.tagHistory) delete state.saved.tagHistory[tag.toLowerCase()]
+}
+
+function countTorrents (state, tag) {
+  return state.saved.torrents.filter((ts) => hasTag(ts.tags, tag)).length
 }
 
 // Removes a tag from the recent tags. It stays a known tag.
