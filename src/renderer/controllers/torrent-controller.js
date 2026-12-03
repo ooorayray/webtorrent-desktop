@@ -29,6 +29,9 @@ module.exports = class TorrentController {
         status: 'new',
         dateAdded: Date.now()
       }
+      // The .torrent file it was opened from, if any (for tagging it)
+      const source = this.state.torrentSources && this.state.torrentSources[torrentKey]
+      if (source) torrentSummary.sourceTorrentPath = source
       torrents.unshift(torrentSummary)
       // Torrents added while a video plays are added silently
       if (this.state.location.url() !== 'player') sound.play('ADD')
@@ -76,8 +79,8 @@ module.exports = class TorrentController {
     }
     dispatch('update')
 
-    // Bookmarks saved in the downloaded files, eg. if the torrent was re-added
-    dispatch('importBookmarks', torrentSummary)
+    // Bookmarks and tags saved in the downloaded files, eg. if the torrent was re-added
+    dispatch('importFromFiles', torrentSummary)
 
     // Save the .torrent file, if it hasn't been saved already
     if (!torrentSummary.torrentFileName) ipcRenderer.send('wt-save-torrent-file', torrentKey)
@@ -92,6 +95,9 @@ module.exports = class TorrentController {
     torrentSummary.status = 'seeding'
     torrentSummary.done = true
     dispatch('stateSave')
+
+    // Tag the files that finished downloading since the torrent was tagged
+    dispatch('syncAllFileTags', torrentSummary.infoHash)
 
     // Notify the user that a torrent finished, but only if we actually DL'd at least part of it.
     // Don't notify if we merely finished verifying data files that were already on disk.

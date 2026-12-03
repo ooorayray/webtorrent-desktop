@@ -1,0 +1,52 @@
+// Torrent tags: helpers shared by the torrent list and its controller.
+//
+// torrentSummary.tags: ['tag', ...], in the order they were added
+// state.saved.tagHistory: { 'lowercase tag': { tag, lastUsed (ms) } }
+
+module.exports = {
+  cleanTag,
+  hasTag,
+  getKnownTags,
+  getRecentTags,
+  recordTagUse
+}
+
+const MAX_LENGTH = 64
+
+// Trims and collapses whitespace. Returns '' for an empty tag.
+function cleanTag (tag) {
+  return String(tag || '').replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH)
+}
+
+function hasTag (tags, tag) {
+  const lower = tag.toLowerCase()
+  return (tags || []).some((t) => t.toLowerCase() === lower)
+}
+
+// Every tag used so far: on any torrent, or in the history. Alphabetical.
+function getKnownTags (state) {
+  const byLower = new Map()
+  for (const { tag } of Object.values(state.saved.tagHistory || {})) {
+    byLower.set(tag.toLowerCase(), tag)
+  }
+  for (const ts of state.saved.torrents) {
+    for (const tag of ts.tags || []) {
+      if (!byLower.has(tag.toLowerCase())) byLower.set(tag.toLowerCase(), tag)
+    }
+  }
+  return Array.from(byLower.values())
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+}
+
+// The most recently applied tags, newest first
+function getRecentTags (state, count) {
+  return Object.values(state.saved.tagHistory || {})
+    .sort((a, b) => b.lastUsed - a.lastUsed)
+    .slice(0, Math.max(0, count))
+    .map((entry) => entry.tag)
+}
+
+function recordTagUse (state, tag) {
+  if (!state.saved.tagHistory) state.saved.tagHistory = {}
+  state.saved.tagHistory[tag.toLowerCase()] = { tag, lastUsed: Date.now() }
+}

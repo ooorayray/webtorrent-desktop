@@ -498,15 +498,228 @@ textarea,
 }
 
 /*
+ * TORRENT LIST: TAGS
+ */
+
+/* Cards have a line of tags (and "+ Tags") under the progress info */
+.torrent:not(.compact):not(.selected) {
+  height: 130px;
+}
+
+.torrent:not(.compact) .torrent-details {
+  padding-top: calc(8em + 30px);
+}
+
+.torrent.tag-picker-open {
+  z-index: 5;
+}
+
+.torrent .tags-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin-top: 6px;
+  font-size: 12px;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.torrent .tags-line .tags,
+.torrent .tags-line .suggested-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.torrent .tags-line .tags {
+  flex: 0 1 auto;
+}
+
+.torrent .tags-line .suggested-tags {
+  flex: 0 100 auto; /* Shrinks first */
+  margin-left: 6px;
+}
+
+.torrent .tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 3px 0 8px;
+  border-radius: 10px;
+  background: rgba(100, 140, 255, 0.45);
+  cursor: pointer;
+}
+
+.torrent .tag:hover {
+  background: rgba(100, 140, 255, 0.65);
+}
+
+.torrent .tag .icon.remove {
+  font-size: 13px;
+  margin-left: 2px;
+  opacity: 0;
+}
+
+.torrent .tag:hover .icon.remove {
+  opacity: 0.7;
+}
+
+.torrent .tag .icon.remove:hover {
+  opacity: 1;
+}
+
+.torrent .tag.suggestion {
+  padding: 0 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  opacity: 0.8;
+}
+
+.torrent .tag.suggestion:hover {
+  opacity: 1;
+  background: rgba(100, 140, 255, 0.45);
+}
+
+.torrent .suggested-label {
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.torrent .add-tags-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.torrent .add-tags {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.torrent .add-tags:hover,
+.torrent .add-tags.active {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.torrent.compact .tags-line {
+  margin: -4px 10px 6px 82px;
+}
+
+/* The "+ Tags" dropdown */
+.tag-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  width: 240px;
+  background: rgb(40, 40, 40);
+  border: 1px solid rgb(70, 70, 70);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  color: #eee;
+  font-size: 13px;
+  white-space: normal;
+  cursor: default;
+}
+
+.tag-picker.open-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.tag-picker input {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 12px);
+  margin: 6px;
+  padding: 5px 8px;
+  border: 1px solid rgb(80, 80, 80);
+  border-radius: 3px;
+  background: rgb(25, 25, 25);
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+
+.tag-picker input:focus {
+  border-color: #9af;
+}
+
+.tag-picker ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.tag-picker .section {
+  padding: 6px 10px 2px 10px;
+  font-size: 11px;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tag-picker .option {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  cursor: pointer;
+}
+
+.tag-picker .option.highlight {
+  background: rgba(100, 140, 255, 0.3);
+}
+
+.tag-picker .option-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-picker .new-label {
+  color: #9af;
+}
+
+.tag-picker .option .icon.add {
+  font-size: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  opacity: 0.7;
+}
+
+.tag-picker .option:hover .icon.add,
+.tag-picker .option.highlight .icon.add {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tag-picker .empty {
+  padding: 4px 10px 10px 10px;
+  color: #999;
+}
+
+/*
  * TORRENT LIST: BOOKMARKS
  */
 
 .torrent.has-bookmarks:not(.compact):not(.selected) {
-  height: 130px;
+  height: 160px;
 }
 
 .torrent.has-bookmarks:not(.compact) .torrent-details {
-  padding-top: calc(8em + 30px);
+  padding-top: calc(8em + 60px);
 }
 
 .torrent .bookmarks {

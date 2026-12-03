@@ -47,6 +47,7 @@ function getDefaultState () {
       title: config.APP_WINDOW_TITLE
     },
     selectedInfoHash: null, /* the torrent we've selected to view details. see state.torrents */
+    tagPicker: null, /* { infoHash } of the torrent whose "+ Tags" dropdown is open */
     search: {
       query: '', /* torrent list search box. Not saved: starts empty each run */
       sortByColumn: false /* compact list: user clicked a column header while searching */
@@ -149,7 +150,9 @@ function setupStateSaved () {
       miniPlayer: true, /* keep playing in a mini player when leaving the player screen */
       keepWindowSize: false, /* never resize the window to fit a video */
       volume: 1, /* last player volume, in [0, 1] */
-      confirmRemoveTorrent: true /* ask before removing a torrent from the list */
+      confirmRemoveTorrent: true, /* ask before removing a torrent from the list */
+      recentTagsCount: 5, /* how many recently used tags the tag picker shows */
+      writeFileTags: true /* also write tags to the files, through File Meta (Windows) */
     },
     torrents: config.DEFAULT_TORRENTS.map(createTorrentObject),
     torrentsToResume: [],

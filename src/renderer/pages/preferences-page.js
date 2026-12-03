@@ -10,6 +10,7 @@ const PathSelector = require('../components/path-selector')
 
 const { dispatch } = require('../lib/dispatcher')
 const config = require('../../config')
+const FileTags = require('../lib/file-tags')
 
 class PreferencesPage extends React.Component {
   constructor (props) {
@@ -293,6 +294,57 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'isFileHandler', true)
   }
 
+  recentTagsCountField () {
+    const count = this.props.state.saved.prefs.recentTagsCount
+    return (
+      <Preference>
+        <p>Recently used tags to show in the "+ Tags" dropdown and as suggestions</p>
+        <TextField
+          className='control recent-tags-count'
+          id='recent-tags-count'
+          type='number'
+          min={0}
+          max={50}
+          style={{ width: 80 }}
+          value={count == null ? 5 : count}
+          onChange={this.handleRecentTagsCountChange}
+        />
+      </Preference>
+    )
+  }
+
+  handleRecentTagsCountChange (e, value) {
+    const count = Math.max(0, Math.min(50, Math.floor(Number(value))))
+    if (Number.isFinite(count)) dispatch('updatePreferences', 'recentTagsCount', count)
+  }
+
+  writeFileTagsCheckbox () {
+    const installed = FileTags.isFileMetaInstalled()
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={installed && this.props.state.saved.prefs.writeFileTags !== false}
+          disabled={!installed}
+          label='Write Tags to Files with File Meta'
+          onCheck={this.handleWriteFileTagsChange}
+        />
+        <p>
+          {installed
+            ? 'Tags also show in Windows Explorer for the .torrent file, and for other file types that ' +
+              'Windows has no tag support for. The first time a new file type is tagged, Windows asks ' +
+              'for permission to set File Meta up for it. Videos (.mp4, .mkv...) are only tagged in ' +
+              'WebTorrent: Windows would write the tags into the video itself, which would break seeding.'
+            : 'Install File Meta (github.com/Dijji/FileMeta) to also see tags in Windows Explorer.'}
+        </p>
+      </Preference>
+    )
+  }
+
+  handleWriteFileTagsChange (e, isChecked) {
+    dispatch('updatePreferences', 'writeFileTags', isChecked)
+  }
+
   setGlobalTrackers () {
     // Align the text fields
     const textFieldStyle = { width: '100%' }
@@ -353,6 +405,10 @@ class PreferencesPage extends React.Component {
           {this.setStartupCheckbox()}
           {this.soundNotificationsCheckbox()}
           {this.confirmRemoveTorrentCheckbox()}
+        </PreferencesSection>
+        <PreferencesSection title='Tags'>
+          {this.recentTagsCountField()}
+          {process.platform === 'win32' ? this.writeFileTagsCheckbox() : null}
         </PreferencesSection>
         <PreferencesSection title='Trackers'>
           {this.setGlobalTrackers()}

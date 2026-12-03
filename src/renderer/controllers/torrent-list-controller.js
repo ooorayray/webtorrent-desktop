@@ -8,6 +8,8 @@ const { TorrentKeyNotFoundError } = require('../lib/errors')
 const sound = require('../lib/sound')
 const TorrentSummary = require('../lib/torrent-summary')
 const Bookmarks = require('../lib/bookmarks')
+const Tags = require('../lib/tags')
+const FileTags = require('../lib/file-tags')
 
 const instantIoRegex = /^(https:\/\/)?instant\.io\/#/
 
@@ -44,9 +46,15 @@ module.exports = class TorrentListController {
     }
 
     const torrentKey = this.state.nextTorrentKey++
-    const path = this.state.saved.prefs.downloadPath
+    const downloadPath = this.state.saved.prefs.downloadPath
 
-    ipcRenderer.send('wt-start-torrenting', torrentKey, torrentId, path)
+    // Remember where a .torrent file was opened from, to tag it too
+    if (typeof torrentId === 'string' && /\.torrent$/i.test(torrentId) && path.isAbsolute(torrentId)) {
+      if (!this.state.torrentSources) this.state.torrentSources = {}
+      this.state.torrentSources[torrentKey] = torrentId
+    }
+
+    ipcRenderer.send('wt-start-torrenting', torrentKey, torrentId, downloadPath)
 
     if (this.state.location.url() === 'player') {
       // Don't interrupt the video: add it silently, just close eg. the
@@ -337,17 +345,76 @@ module.exports = class TorrentListController {
     }
   }
 
-  // Brings back bookmarks saved in the downloaded files themselves
-  importBookmarks (torrentSummary) {
-    Bookmarks.importFromFiles(torrentSummary, (added) => {
-      if (!added) return
+  // Brings back bookmarks and tags saved in the downloaded files themselves
+  importFromFiles (torrentSummary) {
+    const changed = () => {
       dispatch('stateSave')
       dispatch('update')
+    }
+    Bookmarks.importFromFiles(torrentSummary, (added) => {
+      if (added) changed()
+    })
+    FileTags.importFromFiles(getDownloadedFilePaths(torrentSummary), (tags) => {
+      const missing = tags.filter((tag) => !Tags.hasTag(torrentSummary.tags, tag))
+      if (missing.length === 0) return
+      torrentSummary.tags = (torrentSummary.tags || []).concat(missing)
+      changed()
     })
   }
 
-  importAllBookmarks () {
-    this.state.saved.torrents.forEach((ts) => this.importBookmarks(ts))
+  importAllFromFiles () {
+    this.state.saved.torrents.forEach((ts) => this.importFromFiles(ts))
+  }
+
+  // Tags: applied to the torrent in the app, and to its .torrent file and
+  // downloaded files (see file-tags.js)
+  addTag (infoHash, tag) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    tag = Tags.cleanTag(tag)
+    if (!torrentSummary || !tag) return
+    Tags.recordTagUse(this.state, tag)
+    if (!Tags.hasTag(torrentSummary.tags, tag)) {
+      torrentSummary.tags = (torrentSummary.tags || []).concat([tag])
+      this.syncFileTags(torrentSummary, [tag], [])
+    }
+    dispatch('stateSave')
+  }
+
+  removeTag (infoHash, tag) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    if (!torrentSummary || !Tags.hasTag(torrentSummary.tags, tag)) return
+    const lower = tag.toLowerCase()
+    torrentSummary.tags = torrentSummary.tags.filter((t) => t.toLowerCase() !== lower)
+    this.syncFileTags(torrentSummary, [], [tag])
+    dispatch('stateSave')
+  }
+
+  // Files finished downloading since the tags were added: tag them too
+  syncAllFileTags (infoHash) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    if (!torrentSummary || !torrentSummary.tags || torrentSummary.tags.length === 0) return
+    this.syncFileTags(torrentSummary, torrentSummary.tags, [])
+  }
+
+  syncFileTags (torrentSummary, add, remove) {
+    FileTags.syncTorrent({
+      torrentFiles: [TorrentSummary.getTorrentPath(torrentSummary), torrentSummary.sourceTorrentPath]
+        .filter(Boolean),
+      downloadedFiles: getDownloadedFilePaths(torrentSummary),
+      allTags: torrentSummary.tags || [],
+      add,
+      remove,
+      useFileMeta: this.state.saved.prefs.writeFileTags !== false,
+      onError: (err) => dispatch('error', err.message)
+    })
+  }
+
+  openTagPicker (infoHash) {
+    this.state.tagPicker = { infoHash }
+  }
+
+  closeTagPicker () {
+    this.state.tagPicker = null
   }
 
   confirmDeleteTorrent (infoHash, deleteData) {
@@ -422,6 +489,11 @@ module.exports = class TorrentListController {
     menu.append(new remote.MenuItem({
       label: torrentSummary.favorite ? 'Remove from Favorites' : 'Add to Favorites',
       click: () => dispatch('toggleFavorite', torrentSummary.infoHash)
+    }))
+
+    menu.append(new remote.MenuItem({
+      label: 'Add Tags...',
+      click: () => dispatch('openTagPicker', torrentSummary.infoHash)
     }))
 
     if (torrentSummary.error) {
@@ -577,6 +649,14 @@ function moveItemToTrash (torrentSummary) {
 
 function showItemInFolder (torrentSummary) {
   ipcRenderer.send('showItemInFolder', TorrentSummary.getFileOrFolder(torrentSummary))
+}
+
+// Absolute paths of all the torrent's files (downloaded or not)
+function getDownloadedFilePaths (torrentSummary) {
+  if (!torrentSummary.path || !torrentSummary.files) return []
+  return torrentSummary.files
+    .filter((file) => file && file.path)
+    .map((file) => path.join(torrentSummary.path, file.path))
 }
 
 function deleteTorrentFile (torrentSummary, deleteData) {

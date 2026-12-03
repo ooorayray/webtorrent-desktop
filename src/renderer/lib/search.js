@@ -1,4 +1,4 @@
-// Fuzzy search over torrent names and the names of the files inside them.
+// Fuzzy search over torrent names, tags, and the names of the files inside them.
 //
 // Every word in the query has to match somewhere (the torrent name or one of
 // its file names). Each query word is scored against each word of the text:
@@ -134,7 +134,9 @@ function scoreTorrent (torrentSummary, queryOrTokens) {
   const tokens = Array.isArray(queryOrTokens) ? queryOrTokens : tokenize(queryOrTokens)
   if (tokens.length === 0) return { score: 0, matchedFiles: [] }
 
-  const best = (scoreText(tokens, torrentSummary.name) || tokens.map(() => 0))
+  // Tags count as part of the name
+  const nameText = [torrentSummary.name].concat(torrentSummary.tags || []).filter(Boolean).join(' ')
+  const best = (scoreText(tokens, nameText) || tokens.map(() => 0))
     .map((s) => s * NAME_WEIGHT)
 
   // A file name counts on its own when it matches the *whole* query, and also

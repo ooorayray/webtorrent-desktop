@@ -10,6 +10,8 @@ const { dispatch, dispatcher } = require('../lib/dispatcher')
 const { calculateEta } = require('../lib/time')
 const Search = require('../lib/search')
 const Bookmarks = require('../lib/bookmarks')
+const Tags = require('../lib/tags')
+const TagPicker = require('../components/tag-picker')
 
 module.exports = class TorrentList extends React.Component {
   render () {
@@ -110,6 +112,7 @@ module.exports = class TorrentList extends React.Component {
     if (!infoHash) classes.push('disabled')
     if (torrentSummary.favorite) classes.push('is-favorite')
     if (Bookmarks.getBookmarks(torrentSummary).length > 0) classes.push('has-bookmarks')
+    if (isTagPickerOpen(state, torrentSummary)) classes.push('tag-picker-open')
     if (!torrentSummary.torrentKey) throw new Error('Missing torrentKey')
     return (
       <div
@@ -120,7 +123,7 @@ module.exports = class TorrentList extends React.Component {
         onContextMenu={infoHash && dispatcher('openTorrentContextMenu', infoHash)}
         onClick={infoHash && dispatcher('toggleSelectTorrent', infoHash)}
       >
-        {this.renderTorrentMetadata(torrentSummary)}
+        {this.renderTorrentMetadata(torrentSummary, renderTagsLine(state, torrentSummary))}
         {infoHash ? renderFavoriteButton(torrentSummary) : null}
         {infoHash ? this.renderTorrentButtons(torrentSummary) : null}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
@@ -174,6 +177,12 @@ module.exports = class TorrentList extends React.Component {
     if (torrentSummary.error) classes.push('error')
     const bookmarks = renderBookmarks(torrentSummary)
     if (bookmarks) classes.push('has-bookmarks')
+    if (isTagPickerOpen(state, torrentSummary)) classes.push('tag-picker-open')
+    // A line of tags, if it has any (or to add some, once selected)
+    const hasTags = (torrentSummary.tags || []).length > 0
+    const tagsLine = hasTags || isSelected || isTagPickerOpen(state, torrentSummary)
+      ? renderTagsLine(state, torrentSummary)
+      : null
 
     const name = torrentSummary.name || 'Loading torrent...'
     const status = getListStatus(torrentSummary)
@@ -244,6 +253,7 @@ module.exports = class TorrentList extends React.Component {
               : null}
           </div>
         </div>
+        {tagsLine}
         {bookmarks}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
       </div>
@@ -251,7 +261,7 @@ module.exports = class TorrentList extends React.Component {
   }
 
   // Show name, download status, % complete
-  renderTorrentMetadata (torrentSummary) {
+  renderTorrentMetadata (torrentSummary, tagsLine) {
     const name = torrentSummary.name || 'Loading torrent...'
     const elements = [(
       <div key='name' className='name ellipsis'>{name}</div>
@@ -285,6 +295,7 @@ module.exports = class TorrentList extends React.Component {
       </div>
     )
 
+    if (tagsLine) elements.push(tagsLine)
     const bookmarks = renderBookmarks(torrentSummary)
     if (bookmarks) elements.push(bookmarks)
 
@@ -574,6 +585,78 @@ function getErrorMessage (torrentSummary) {
     <span key='error'>
       Error {renderRetryButton(torrentSummary)}
     </span>
+  )
+}
+
+function isTagPickerOpen (state, torrentSummary) {
+  return !!(state.tagPicker && torrentSummary.infoHash &&
+    state.tagPicker.infoHash === torrentSummary.infoHash)
+}
+
+// The torrent's tags (click one to search for it, x to remove it), the
+// "+ Tags" dropdown, and one-click suggestions from the recently used tags
+function renderTagsLine (state, torrentSummary) {
+  const infoHash = torrentSummary.infoHash
+  if (!infoHash) return null
+  const tags = torrentSummary.tags || []
+  const isOpen = isTagPickerOpen(state, torrentSummary)
+  const suggested = Tags.getRecentTags(state, TagPicker.getRecentCount(state))
+    .filter((tag) => !Tags.hasTag(tags, tag))
+
+  return (
+    <div key='tags' className='tags-line' onClick={stopPropagation}>
+      {tags.length > 0
+        ? (
+          <span className='tags'>
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className='tag'
+                title={'Search for "' + tag + '"'}
+                onClick={dispatcher('setSearchQuery', tag)}
+              >
+                {tag}
+                <i
+                  className='icon remove'
+                  title='Remove tag'
+                  onClick={dispatcher('removeTag', infoHash, tag)}
+                >
+                  close
+                </i>
+              </span>
+            ))}
+          </span>
+          )
+        : null}
+      <span className='add-tags-wrap'>
+        <span
+          className={'add-tags' + (isOpen ? ' active' : '')}
+          role='button'
+          title='Add tags'
+          onClick={dispatcher(isOpen ? 'closeTagPicker' : 'openTagPicker', infoHash)}
+        >
+          + Tags
+        </span>
+        {isOpen ? <TagPicker state={state} torrentSummary={torrentSummary} /> : null}
+      </span>
+      {suggested.length > 0
+        ? (
+          <span className='suggested-tags'>
+            <span className='suggested-label'>Suggested tags:</span>
+            {suggested.map((tag) => (
+              <span
+                key={tag}
+                className='tag suggestion'
+                title={'Add "' + tag + '"'}
+                onClick={dispatcher('addTag', infoHash, tag)}
+              >
+                + {tag}
+              </span>
+            ))}
+          </span>
+          )
+        : null}
+    </div>
   )
 }
 

@@ -202,8 +202,8 @@ function delayedInit () {
   // Give torrents added by older versions a "date added"
   controllers.torrentList().backfillDateAdded()
 
-  // Bookmarks saved in the downloaded files (for paused torrents too)
-  controllers.torrentList().importAllBookmarks()
+  // Bookmarks and tags saved in the downloaded files (for paused torrents too)
+  controllers.torrentList().importAllFromFiles()
 
   // ...window visibility state.
   document.addEventListener('webkitvisibilitychange', onVisibilityChange)
@@ -301,7 +301,12 @@ const dispatchHandlers = {
   addBookmark: () => controllers.playback().addBookmark(),
   playBookmark: (infoHash, id) => controllers.torrentList().playBookmark(infoHash, id),
   removeBookmark: (infoHash, id) => controllers.torrentList().removeBookmark(infoHash, id),
-  importBookmarks: (torrentSummary) => controllers.torrentList().importBookmarks(torrentSummary),
+  importFromFiles: (torrentSummary) => controllers.torrentList().importFromFiles(torrentSummary),
+  addTag: (infoHash, tag) => controllers.torrentList().addTag(infoHash, tag),
+  removeTag: (infoHash, tag) => controllers.torrentList().removeTag(infoHash, tag),
+  syncAllFileTags: (infoHash) => controllers.torrentList().syncAllFileTags(infoHash),
+  openTagPicker: (infoHash) => controllers.torrentList().openTagPicker(infoHash),
+  closeTagPicker: () => controllers.torrentList().closeTagPicker(),
   playPause: () => controllers.playback().playPause(),
   nextTrack: () => controllers.playback().nextTrack(),
   toggleABLoop: () => controllers.playback().toggleABLoop(),

@@ -62,8 +62,8 @@ class Header extends React.Component {
         <input
           type='text'
           placeholder='Search'
-          aria-label='Search torrents and files'
-          title='Search torrent and file names (press / to focus)'
+          aria-label='Search torrents, tags and files'
+          title='Search torrent names, tags and file names (press / to focus)'
           spellCheck={false}
           value={query}
           onChange={(e) => dispatch('setSearchQuery', e.target.value)}
