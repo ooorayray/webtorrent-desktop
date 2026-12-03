@@ -1,10 +1,15 @@
 # Builds the Windows app and publishes it as a GitHub release on every push to
 # master, for the app's auto-updater (see src/main/updater.js).
 #
-# Version: package.json's, or if that's already been released, one patch
-# above the newest release (0.24.0 -> 0.24.1 -> 0.24.2...). Raise the version
-# in package.json to jump ahead (eg. 0.25.0). The version is only changed in
-# the build, not committed back.
+# Version: package.json's, plus a pre-release label marking it as a build of
+# this fork, and a build number: 0.24.0-fork-0001, 0.24.0-fork-0002...
+# Raising the version in package.json (eg. to 0.25.0) starts again at 0001.
+# The version is only changed in the build, not committed back.
+#
+# Why "-fork-0001" and not the usual "-fork.1": Squirrel (the Windows
+# updater) compares pre-release labels as text, so they need to be one
+# zero-padded word, or fork.10 would sort before fork.9 (and the installer
+# drops the dots anyway).
 #
 # Put [skip release] in a commit message to push without releasing.
 
@@ -20,6 +25,9 @@ on:
 
 permissions:
   contents: write # Create releases and tags
+
+env:
+  LABEL: fork # Pre-release label: letters only
 
 concurrency:
   group: release # One at a time, so two pushes can't take the same version
@@ -46,14 +54,14 @@ jobs:
         id: version
         run: |
           VERSION=$(node -e '
-            const parse = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number)
-            const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
-            const base = parse(require("./package.json").version)
-            const tags = require("child_process").execSync("git tag -l v*").toString()
-              .split(/\s+/).map(parse).filter((t) => t.length === 3)
-            const newest = tags.sort(cmp).pop()
-            const next = !newest || cmp(base, newest) > 0 ? base : [newest[0], newest[1], newest[2] + 1]
-            console.log(next.join("."))
+            const label = process.env.LABEL
+            const base = require("./package.json").version.split(/[-+]/)[0]
+            const prefix = "v" + base + "-" + label + "-"
+            const builds = require("child_process").execSync("git tag -l v*").toString()
+              .split(/\s+/).filter((tag) => tag.startsWith(prefix))
+              .map((tag) => Number(tag.slice(prefix.length))).filter(Number.isInteger)
+            const next = Math.max(0, ...builds) + 1
+            console.log(base + "-" + label + "-" + String(next).padStart(4, "0"))
           ')
           echo "Releasing v$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
