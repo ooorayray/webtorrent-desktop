@@ -123,8 +123,7 @@ module.exports = class TorrentList extends React.Component {
         onContextMenu={infoHash && dispatcher('openTorrentContextMenu', infoHash)}
         onClick={infoHash && dispatcher('toggleSelectTorrent', infoHash)}
       >
-        {this.renderTorrentMetadata(torrentSummary, renderTagsLine(state, torrentSummary))}
-        {infoHash ? renderFavoriteButton(torrentSummary) : null}
+        {this.renderTorrentMetadata(torrentSummary, renderTagsLine(state, torrentSummary, true))}
         {infoHash ? this.renderTorrentButtons(torrentSummary) : null}
         {isSelected ? this.renderTorrentDetails(torrentSummary) : null}
         <hr />
@@ -595,7 +594,8 @@ function isTagPickerOpen (state, torrentSummary) {
 
 // The torrent's tags (click one to search for it, x to remove it), the
 // "+ Tags" dropdown, and one-click suggestions from the recently used tags
-function renderTagsLine (state, torrentSummary) {
+// withFavorite: start the line with the favorite star (card view)
+function renderTagsLine (state, torrentSummary, withFavorite) {
   const infoHash = torrentSummary.infoHash
   if (!infoHash) return null
   const tags = torrentSummary.tags || []
@@ -605,6 +605,7 @@ function renderTagsLine (state, torrentSummary) {
 
   return (
     <div key='tags' className='tags-line' onClick={stopPropagation}>
+      {withFavorite ? renderFavoriteButton(torrentSummary) : null}
       {tags.length > 0
         ? (
           <span className='tags'>
@@ -635,7 +636,7 @@ function renderTagsLine (state, torrentSummary) {
           title='Add tags'
           onClick={dispatcher(isOpen ? 'closeTagPicker' : 'openTagPicker', infoHash)}
         >
-          + Tags
+          <i className='icon'>add</i>Tags
         </span>
         {isOpen ? <TagPicker state={state} torrentSummary={torrentSummary} /> : null}
       </span>

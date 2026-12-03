@@ -597,18 +597,25 @@ textarea,
 .torrent .add-tags {
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 9px 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.5);
   cursor: pointer;
-  opacity: 0.85;
+}
+
+.torrent .add-tags .icon {
+  font-size: 15px;
+  margin-right: 2px;
+  color: #9af;
 }
 
 .torrent .add-tags:hover,
 .torrent .add-tags.active {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.7);
+  border-color: rgba(255, 255, 255, 0.8);
+  background: rgba(100, 140, 255, 0.35);
 }
 
 .torrent.compact .tags-line {
@@ -807,21 +814,16 @@ textarea,
   font-size: 20px;
 }
 
-.torrent:not(.compact) .favorite {
-  position: absolute;
-  top: 10px;
-  right: 14px;
-  display: none;
+.torrent .tags-line .favorite {
+  flex-shrink: 0;
+  cursor: pointer;
+  opacity: 0.75;
   text-shadow: rgba(0, 0, 0, 0.5) 0 0 4px;
 }
 
-.torrent.is-favorite:not(.compact) .metadata {
-  width: calc(100% - 60px);
-}
-
-.torrent:not(.compact):hover .favorite,
-.torrent:not(.compact) .favorite.is-favorite {
-  display: block;
+.torrent .tags-line .favorite:hover,
+.torrent .tags-line .favorite.is-favorite {
+  opacity: 1;
 }
 
 .torrent .retry {
