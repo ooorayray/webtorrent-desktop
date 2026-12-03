@@ -20,6 +20,8 @@ const UI_TORRENT_HEIGHT = 100
 module.exports = {
   ANNOUNCEMENT_URL: 'https://webtorrent.io/desktop/announcement',
   AUTO_UPDATE_URL: 'https://webtorrent.io/desktop/update',
+  // Default update channel, used until update.ini says otherwise (see src/main/update-config.js)
+  UPDATE_CHANNEL: 'github:ooorayray/webtorrent-desktop',
   CRASH_REPORT_URL: 'https://webtorrent.io/desktop/crash-report',
   TELEMETRY_URL: 'https://webtorrent.io/desktop/telemetry',
 

@@ -7,13 +7,13 @@ module.exports = class UpdateController {
   }
 
   // Shows a modal saying that we have an update
-  updateAvailable (version) {
+  updateAvailable (version, url) {
     const skipped = this.state.saved.skippedVersions
     if (skipped && skipped.includes(version)) {
       console.log('new version skipped by user: v' + version)
       return
     }
-    this.state.modal = { id: 'update-available-modal', version }
+    this.state.modal = { id: 'update-available-modal', version, url }
   }
 
   // Don't show the modal again until the next version

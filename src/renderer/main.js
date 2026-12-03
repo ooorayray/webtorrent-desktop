@@ -366,7 +366,7 @@ const dispatchHandlers = {
   stopFolderWatcher: () => controllers.folderWatcher().stop(),
 
   // Update (check for new versions on Linux, where there's no auto updater)
-  updateAvailable: (version) => controllers.update().updateAvailable(version),
+  updateAvailable: (version, url) => controllers.update().updateAvailable(version, url),
   skipVersion: (version) => controllers.update().skipVersion(version),
 
   // Navigation between screens (back, forward, ESC, etc)
