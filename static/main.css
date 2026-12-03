@@ -621,6 +621,8 @@ textarea,
 .torrent .add-tags-wrap {
   position: relative;
   flex-shrink: 0;
+  display: flex; /* Centers the button like the tags, instead of sitting on the text baseline */
+  align-items: center;
 }
 
 .torrent .add-tags {
