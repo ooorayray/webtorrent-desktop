@@ -574,20 +574,22 @@ textarea,
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  height: 20px;
-  padding: 0 3px 0 8px;
-  border-radius: 10px;
+  box-sizing: border-box;
+  height: 22px; /* Same as + Tags, so they line up */
+  padding: 0 4px 0 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
   background: rgba(100, 140, 255, 0.45);
   cursor: pointer;
 }
 
 .torrent input.tag-rename {
   cursor: text;
-  height: 20px;
+  height: 22px;
   box-sizing: border-box;
   padding: 0 8px;
   border: 1px solid #9af;
-  border-radius: 10px;
+  border-radius: 11px;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 12px;
@@ -598,22 +600,29 @@ textarea,
   background: rgba(100, 140, 255, 0.65);
 }
 
-.torrent .tag .icon.remove {
+.torrent .tag .icon.remove,
+.torrent .tag .icon.edit {
   font-size: 13px;
   margin-left: 2px;
   opacity: 0;
 }
 
-.torrent .tag:hover .icon.remove {
+.torrent .tag .icon.edit {
+  margin-left: 4px;
+}
+
+.torrent .tag:hover .icon.remove,
+.torrent .tag:hover .icon.edit {
   opacity: 0.7;
 }
 
-.torrent .tag .icon.remove:hover {
+.torrent .tag .icon.remove:hover,
+.torrent .tag .icon.edit:hover {
   opacity: 1;
 }
 
 .torrent .tag.suggestion {
-  padding: 0 3px 0 8px;
+  padding: 0 4px 0 9px;
   background: rgba(0, 0, 0, 0.35);
   border: 1px dashed rgba(255, 255, 255, 0.35);
   opacity: 0.8;
@@ -692,8 +701,6 @@ textarea,
 }
 
 .torrent .compact-tags .add-tags {
-  height: 20px;
-  border-radius: 10px;
   visibility: hidden;
 }
 
@@ -788,7 +795,8 @@ textarea,
 }
 
 .tag-picker .option .icon.dismiss,
-.tag-picker .option .icon.delete {
+.tag-picker .option .icon.tag-edit,
+.tag-picker .option .icon.tag-delete {
   font-size: 15px;
   padding: 3px;
   border-radius: 50%;
@@ -797,23 +805,22 @@ textarea,
 
 .tag-picker .option:hover .icon.dismiss,
 .tag-picker .option.highlight .icon.dismiss,
-.tag-picker .option:hover .icon.delete,
-.tag-picker .option.highlight .icon.delete {
+.tag-picker .option:hover .icon.tag-edit,
+.tag-picker .option.highlight .icon.tag-edit,
+.tag-picker .option:hover .icon.tag-delete,
+.tag-picker .option.highlight .icon.tag-delete {
   opacity: 0.6;
 }
 
 .tag-picker .option .icon.dismiss:hover,
-.tag-picker .option .icon.delete:hover {
+.tag-picker .option .icon.tag-edit:hover,
+.tag-picker .option .icon.tag-delete:hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.12);
 }
 
-.tag-picker .option .icon.delete:hover {
+.tag-picker .option .icon.tag-delete:hover {
   color: #f88;
-}
-
-.tag-picker .option-label {
-  cursor: text;
 }
 
 .tag-picker .option.renaming {

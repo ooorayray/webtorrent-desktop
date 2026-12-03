@@ -2,8 +2,8 @@ const React = require('react')
 
 const { dispatch } = require('../lib/dispatcher')
 
-// A tag applied to a torrent. Click it to rename it (on every torrent that
-// has it), x to remove it from this torrent.
+// A tag applied to a torrent. Click it to search for it, the pencil to rename
+// it (on every torrent that has it), x to remove it from this torrent.
 module.exports = class TagChip extends React.Component {
   constructor (props) {
     super(props)
@@ -65,10 +65,20 @@ module.exports = class TagChip extends React.Component {
     return (
       <span
         className='tag'
-        title={'Click to rename "' + tag + '" on every torrent'}
-        onClick={(e) => this.startEditing(e)}
+        title={'Search for "' + tag + '"'}
+        onClick={(e) => {
+          e.stopPropagation()
+          dispatch('setSearchQuery', tag)
+        }}
       >
         {tag}
+        <i
+          className='icon edit'
+          title={'Rename "' + tag + '" on every torrent'}
+          onClick={(e) => this.startEditing(e)}
+        >
+          edit
+        </i>
         <i
           className='icon remove'
           title='Remove tag'

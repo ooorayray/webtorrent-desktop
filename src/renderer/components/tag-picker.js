@@ -9,8 +9,9 @@ const MAX_OPTIONS = 50
 // The "+ Tags" dropdown: type to filter known tags or make up a new one.
 // An option's + (or Enter on the highlighted one) adds the tag and keeps the
 // dropdown open, so several can be added in a row. Esc closes.
-// Clicking a tag's name renames it everywhere; x deletes it everywhere (after
-// asking); the "hide" icon on a recent tag removes it from the recent tags.
+// Clicking an option adds it too. The pencil renames a tag everywhere; x
+// deletes it everywhere (after asking); the "hide" icon on a recent tag
+// removes it from the recent tags.
 module.exports = class TagPicker extends React.Component {
   constructor (props) {
     super(props)
@@ -215,18 +216,25 @@ module.exports = class TagPicker extends React.Component {
         className={className}
         onMouseDown={(e) => {
           e.preventDefault()
-          if (isNew) this.addTag(tag)
+          this.addTag(tag)
         }}
         onMouseEnter={() => this.setState({ highlight: i })}
       >
-        <span
-          className='option-label ellipsis'
-          title={isNew ? 'Add "' + tag + '"' : 'Click to rename "' + tag + '" on every torrent'}
-          onMouseDown={isNew ? undefined : onMouseDown(() => this.startRename(tag))}
-        >
+        <span className='option-label ellipsis' title={'Add "' + tag + '"'}>
           {isNew ? <span className='new-label'>New tag: </span> : null}
           {tag}
         </span>
+        {isNew
+          ? null
+          : (
+            <i
+              className='icon tag-edit'
+              title={'Rename "' + tag + '" on every torrent'}
+              onMouseDown={onMouseDown(() => this.startRename(tag))}
+            >
+              edit
+            </i>
+            )}
         {option.section === 'Recent'
           ? (
             <i
@@ -242,7 +250,7 @@ module.exports = class TagPicker extends React.Component {
           ? null
           : (
             <i
-              className='icon delete'
+              className='icon tag-delete'
               title={'Delete "' + tag + '" from every torrent and file'}
               onMouseDown={onMouseDown(() => this.setState({ confirmDelete: tag, renaming: null }))}
             >
