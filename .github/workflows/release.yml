@@ -1,0 +1,78 @@
+# Builds the Windows app and publishes it as a GitHub release on every push to
+# master, for the app's auto-updater (see src/main/updater.js).
+#
+# Version: package.json's, or if that's already been released, one patch
+# above the newest release (0.24.0 -> 0.24.1 -> 0.24.2...). Raise the version
+# in package.json to jump ahead (eg. 0.25.0). The version is only changed in
+# the build, not committed back.
+#
+# Put [skip release] in a commit message to push without releasing.
+
+name: release
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write # Create releases and tags
+
+concurrency:
+  group: release # One at a time, so two pushes can't take the same version
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # For the tags
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: npm
+
+      - name: Pick the version
+        id: version
+        run: |
+          VERSION=$(node -e '
+            const parse = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number)
+            const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
+            const base = parse(require("./package.json").version)
+            const tags = require("child_process").execSync("git tag -l v*").toString()
+              .split(/\s+/).map(parse).filter((t) => t.length === 3)
+            const newest = tags.sort(cmp).pop()
+            const next = !newest || cmp(base, newest) > 0 ? base : [newest[0], newest[1], newest[2] + 1]
+            console.log(next.join("."))
+          ')
+          echo "Releasing v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Build
+        run: npm run package -- win32
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ls -l dist
+          gh release create "v$VERSION" \
+            dist/RELEASES \
+            dist/*.nupkg \
+            dist/*.exe \
+            dist/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "WebTorrent v$VERSION" \
+            --generate-notes
