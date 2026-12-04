@@ -5,7 +5,10 @@
  */
 
 const cp = require('child_process')
-const electronPackager = require('electron-packager')
+// @electron/packager is an ES module, so it's loaded with import(). (The old
+// electron-packager's zip extraction silently stops on Node.js 26.)
+const electronPackager = (opts) =>
+  import('@electron/packager').then(({ packager }) => packager(opts))
 const fs = require('fs')
 const minimist = require('minimist')
 const os = require('os')
@@ -172,8 +175,8 @@ const linux = {
   // Build for Linux.
   platform: 'linux',
 
-  // Build x64, armv7l, and arm64 binaries.
-  arch: ['x64', 'armv7l', 'arm64']
+  // Build x64 and arm64 binaries.
+  arch: ['x64', 'arm64'] // Electron 44 dropped 32-bit ARM (armv7l)
 
   // Note: Application icon for Linux is specified via the BrowserWindow `icon` option.
 }
@@ -488,10 +491,13 @@ function buildWin32 (cb) {
 
       const inPath = path.join(DIST_PATH, path.basename(filesPath))
       const outPath = path.join(DIST_PATH, BUILD_NAME + '-win.zip')
-      zip.zipSync(inPath, outPath)
-
-      console.log('Windows: Created portable app.')
-      cb(null)
+      // Not zipSync: on Windows it uses fs.rmdirSync(..., { recursive }),
+      // which Node.js 25 removed (cross-zip's async zip uses fs.rm)
+      zip.zip(inPath, outPath, (err) => {
+        if (err) return cb(err)
+        console.log('Windows: Created portable app.')
+        cb(null)
+      })
     }
   }).catch(function (err) {
     cb(err)

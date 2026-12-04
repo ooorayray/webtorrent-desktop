@@ -1,6 +1,7 @@
 const fs = require('fs')
 const path = require('path')
-const { ipcRenderer, clipboard } = require('electron')
+const { ipcRenderer } = require('electron')
+const Clipboard = require('../lib/clipboard')
 const remote = require('@electron/remote')
 
 const { dispatch } = require('../lib/dispatcher')
@@ -575,12 +576,12 @@ module.exports = class TorrentListController {
 
     menu.append(new remote.MenuItem({
       label: 'Copy Magnet Link to Clipboard',
-      click: () => clipboard.writeText(torrentSummary.magnetURI)
+      click: () => Clipboard.writeText(torrentSummary.magnetURI)
     }))
 
     menu.append(new remote.MenuItem({
       label: 'Copy Instant.io Link to Clipboard',
-      click: () => clipboard.writeText(`https://instant.io/#${torrentSummary.infoHash}`)
+      click: () => Clipboard.writeText(`https://instant.io/#${torrentSummary.infoHash}`)
     }))
 
     menu.append(new remote.MenuItem({

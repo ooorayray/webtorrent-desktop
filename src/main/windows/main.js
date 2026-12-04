@@ -46,7 +46,6 @@ function init (state, options) {
       nodeIntegration: true,
       contextIsolation: false,
       enableBlinkFeatures: 'AudioVideoTracks',
-      enableRemoteModule: true,
       backgroundThrottling: false
     },
     x: initialBounds.x,
@@ -86,7 +85,13 @@ function init (state, options) {
         minHeight: 112,
         backgroundColor: '#000000',
         title: config.APP_WINDOW_TITLE,
-        webPreferences: { backgroundThrottling: false }
+        webPreferences: {
+          // Share the main window's (unsandboxed) process, so the player can
+          // be rendered into this window. Since Electron 45 a sandboxed child
+          // gets its own process, and window.open() would return null.
+          sandbox: false,
+          backgroundThrottling: false
+        }
       }
     }
   })

@@ -21,7 +21,7 @@
     "url": "https://github.com/webtorrent/webtorrent-desktop/issues"
   },
   "dependencies": {
-    "@electron/remote": "2.1.3",
+    "@electron/remote": "2.1.4",
     "airplayer": "github:webtorrent/airplayer#fix-security",
     "application-config": "2.0.0",
     "arch": "2.2.0",
@@ -62,12 +62,12 @@
     "@babel/core": "7.29.7",
     "@babel/eslint-parser": "7.29.9",
     "@babel/plugin-transform-react-jsx": "7.29.7",
-    "cross-zip": "4.0.0",
+    "@electron/packager": "20.3.1",
+    "cross-zip": "4.1.0",
     "depcheck": "1.4.7",
-    "electron": "27.3.11",
+    "electron": "45.6.1",
     "electron-notarize": "1.2.2",
     "electron-osx-sign": "0.6.0",
-    "electron-packager": "17.1.2",
     "electron-winstaller": "5.4.4",
     "gh-release": "7.0.2",
     "minimist": "1.2.8",
@@ -81,8 +81,8 @@
     "tape": "5.10.3"
   },
   "engines": {
-    "node": "^16.0.0 || ^18.0.0",
-    "npm": "^7.10.0 || ^8.0.0 || ^9.0.0 || ^10.0.0"
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
   },
   "homepage": "https://webtorrent.io",
   "keywords": [

@@ -1,6 +1,6 @@
 const React = require('react')
 const TextField = require('material-ui/TextField').default
-const { clipboard } = require('electron')
+const Clipboard = require('../lib/clipboard')
 
 const ModalOKCancel = require('./modal-ok-cancel')
 const { dispatch, dispatcher } = require('../lib/dispatcher')
@@ -32,12 +32,15 @@ module.exports = class OpenTorrentAddressModal extends React.Component {
 
   componentDidMount () {
     this.torrentURL.input.focus()
-    const clipboardContent = clipboard.readText()
-
-    if (isMagnetLink(clipboardContent)) {
-      this.torrentURL.input.value = clipboardContent
-      this.torrentURL.input.select()
-    }
+    Clipboard.readText().then((clipboardContent) => {
+      // Still open, and nothing typed yet
+      const input = this.torrentURL && this.torrentURL.input
+      if (!input || !input.isConnected || input.value) return
+      if (isMagnetLink(clipboardContent)) {
+        input.value = clipboardContent
+        input.select()
+      }
+    })
   }
 }
 

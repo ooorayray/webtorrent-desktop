@@ -44,6 +44,7 @@ const App = require('./pages/app')
 // a renderer process (essentially a Chrome window). We're in the renderer process,
 // and this IPC channel receives from and sends messages to the main process
 const ipcRenderer = electron.ipcRenderer
+const Clipboard = require('./lib/clipboard')
 
 // Yo-yo pattern: state object lives here and percolates down thru all the views.
 // Events come back up from the views via dispatch(...)
@@ -151,7 +152,7 @@ function onState (err, _state) {
 
   // Drag and drop files/text to start torrenting or seeding
   dragDrop('body', {
-    onDrop: onOpen,
+    onDrop: onDropFiles,
     onDropText: onOpen
   })
 
@@ -586,9 +587,14 @@ const editableHtmlTags = new Set(['input', 'textarea'])
 
 function onPaste (e) {
   if (e && editableHtmlTags.has(e.target.tagName.toLowerCase())) return
-  controllers.torrentList().addTorrent(electron.clipboard.readText())
-
-  update()
+  // A paste event carries its text; from the context menu, ask the clipboard
+  const text = e && e.clipboardData ? e.clipboardData.getData('text') : null
+  const add = (torrentId) => {
+    controllers.torrentList().addTorrent(torrentId)
+    update()
+  }
+  if (text != null) add(text)
+  else Clipboard.readText().then(add)
 }
 
 function onKeydown (e) {
@@ -665,6 +671,27 @@ function onPipKeydown (e) {
     return controllers.playback().exitCustomPip(false)
   }
   onKeydown(e)
+}
+
+// Files or folders dropped onto the window: open them by path, like files
+// opened any other way. (Dropped File objects have no .path since Electron
+// 32: webUtils gives it. The top-level items are used, not drag-drop's
+// flattened list of every file in dropped folders: Create Torrent reads
+// folders itself.)
+function onDropFiles (files, pos, fileList) {
+  const items = fileList && fileList.length ? Array.from(fileList) : files
+  const paths = items
+    .map((file) => {
+      try {
+        return electron.webUtils.getPathForFile(file)
+      } catch (err) {
+        console.error('Could not get the path of a dropped file', err)
+        return ''
+      }
+    })
+    .filter(Boolean)
+  if (paths.length === 0) return onError('Could not open the dropped files')
+  onOpen(paths)
 }
 
 // Focuses the torrent list search box. Returns false when it isn't shown,

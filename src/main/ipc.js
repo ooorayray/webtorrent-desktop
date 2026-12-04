@@ -3,7 +3,7 @@ module.exports = {
   setModule
 }
 
-const { app, ipcMain } = require('electron')
+const { app, clipboard, ipcMain } = require('electron')
 
 const log = require('./log')
 const menu = require('./menu')
@@ -179,6 +179,10 @@ function init () {
   const main = windows.main
 
   ipcMain.on('setAspectRatio', (e, ...args) => main.setAspectRatio(...args))
+
+  // The clipboard isn't available in renderer processes (since Electron 44)
+  ipcMain.handle('clipboardReadText', () => clipboard.readText())
+  ipcMain.on('clipboardWriteText', (e, text) => clipboard.writeText(String(text)))
   ipcMain.on('setPipAspectRatio', (e, ...args) => main.setPipAspectRatio(...args))
   ipcMain.on('setBounds', (e, ...args) => main.setBounds(...args))
   ipcMain.on('setProgress', (e, ...args) => main.setProgress(...args))
