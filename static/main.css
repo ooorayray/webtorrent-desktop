@@ -1473,11 +1473,42 @@ body.drag .app::after {
   height: 38px;
   bottom: 0;
   transition: opacity 0.15s ease-out;
+  /* Two groups, left and right, each centered vertically */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.player .controls .controls-left,
+.player .controls .controls-right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.player .controls .controls-left {
+  overflow: hidden;
+}
+
+.player .controls .controls-right {
+  flex-shrink: 0;
+  padding-right: 6px;
+}
+
+/* Its parts are positioned along the top edge of the controls */
+.player .controls .playback-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
 }
 
 .player .controls .icon {
   display: block;
-  margin: 8px;
+  flex-shrink: 0;
+  margin: 0 6px;
   font-size: 22px;
   opacity: 0.85;
 
@@ -1498,7 +1529,18 @@ body.drag .app::after {
 .player .controls .icon.play-pause,
 .player .controls .icon.skip-next {
   font-size: 28px;
-  margin: 5px;
+  max-width: 28px;
+  margin: 0 2px;
+}
+
+.player .controls .icon.skip-previous {
+  margin-left: 6px;
+}
+
+.player .controls .volume {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .player .controls .volume-slider {
@@ -1506,25 +1548,27 @@ body.drag .app::after {
   -webkit-app-region: no-drag;
   width: 60px;
   height: 3px;
-  margin: 18px 8px 8px 0;
+  margin: 0 8px 0 0;
   border: none;
   padding: 0;
   opacity: 0.85;
-  vertical-align: sub;
 }
 
 .player .controls .time,
 .player .controls .rate {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-weight: 100;
   font-size: 13px;
-  margin: 9px 8px 8px 8px;
+  margin: 0 8px;
   opacity: 0.8;
   font-variant-numeric: tabular-nums;
 }
 
 /* Played through FFmpeg */
 .player .controls .transcode-badge {
-  margin: 10px 4px 0 0;
+  flex-shrink: 0;
+  margin: 0 4px 0 0;
   padding: 1px 6px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 3px;
@@ -1533,20 +1577,14 @@ body.drag .app::after {
   opacity: 0.75;
 }
 
-.player .controls .icon.closed-caption {
-  font-size: 26px;
-  margin-top: 6px;
-}
-
-.player .controls .icon.multi-audio {
-  font-size: 26px;
-  margin-top: 6px;
-}
-
 .player .controls .icon.fullscreen {
   font-size: 26px;
-  margin-right: 15px;
-  margin-top: 6px;
+  max-width: 26px;
+}
+
+.player .controls .icon.more.active {
+  opacity: 1;
+  color: #9af;
 }
 
 .app.hide-video-controls .player .controls {
@@ -1634,9 +1672,11 @@ body.drag .app::after {
   transform: scale(1.5);
 }
 
+/* Same height as the A-B button next to it */
 .player .controls .icon.bookmark {
-  font-size: 24px;
-  margin-top: 7px;
+  font-size: 20px;
+  max-width: 20px;
+  margin: 0 4px;
 }
 
 .player .controls .icon.bookmark.active {
@@ -1645,10 +1685,11 @@ body.drag .app::after {
 
 /* A-B loop */
 .player .controls .ab-loop {
+  flex-shrink: 0;
   font-size: 13px;
   font-weight: bold;
   line-height: 18px;
-  margin: 8px 0 0 4px;
+  margin: 0 0 0 4px;
   padding: 0 5px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 3px;
@@ -1720,6 +1761,49 @@ body.drag .app::after {
   margin: 0;
   list-style-type: none;
   color: rgba(255, 255, 255, 0.8);
+}
+
+.player .controls .options-list li {
+  cursor: default;
+}
+
+/* The "more" menu: subtitles, audio track, mini player, casting */
+.player .controls .more-menu {
+  z-index: 2;
+  min-width: 170px;
+  padding: 4px 0;
+}
+
+.player .controls .more-menu li {
+  padding: 2px 14px 2px 8px;
+  white-space: nowrap;
+}
+
+.player .controls .more-menu li:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.player .controls .more-menu li.disabled {
+  opacity: 0.4;
+}
+
+.player .controls .more-menu li.active .icon {
+  color: #9af;
+}
+
+.player .controls .more-menu .icon {
+  margin-right: 8px;
+}
+
+/* Click outside the menu: close it */
+.player .controls .more-menu-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
 }
 
 .player .controls .options-list .icon {
@@ -2004,10 +2088,13 @@ body.pip-window:hover .pip-player .pip-top,
   opacity: 1;
 }
 
-/* Not useful in a small window */
-.pip-player .controls .fullscreen,
-.pip-player .controls .mini-player,
-.pip-player .controls .device {
+/* A small window: playback, volume, time, and the button to leave */
+.pip-player .controls .transcode-badge,
+.pip-player .controls .ab-loop,
+.pip-player .controls .bookmark,
+.pip-player .controls .controls-right > :not(.pip),
+.pip-player .controls .more-menu,
+.pip-player .controls .more-menu-backdrop {
   display: none;
 }
 

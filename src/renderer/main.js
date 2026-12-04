@@ -329,6 +329,9 @@ const dispatchHandlers = {
   stopPlayback: () => controllers.playback().stopPlayback(),
   togglePictureInPicture: () => controllers.playback().togglePictureInPicture(),
   exitCustomPip: (expand) => controllers.playback().exitCustomPip(expand),
+  toggleMoreMenu: () => {
+    state.playing.showMoreMenu = !state.playing.showMoreMenu
+  },
   pipKeydown: (e) => onPipKeydown(e),
   mediaPaused: () => controllers.playback().mediaPaused(),
 

@@ -676,15 +676,10 @@ function renderPlayerControls (state) {
     : state.playing.subtitles.selectedIndex >= 0
       ? 'active'
       : ''
-  const multiAudioClass = state.playing.audioTracks.tracks.length > 1
-    ? 'active'
-    : 'disabled'
   const prevClass = Playlist.hasPrevious(state) ? '' : 'disabled'
   const nextClass = Playlist.hasNext(state) ? '' : 'disabled'
 
-  const elements = [
-    renderPreview(state),
-
+  const playbackBar = (
     <div key='playback-bar' className='playback-bar'>
       {renderLoadingBar(state)}
       {renderABLoopRange(state)}
@@ -704,13 +699,17 @@ function renderPlayerControls (state) {
         onClick={handleScrub}
         onDrag={handleScrub}
       />
-    </div>,
+    </div>
+  )
 
+  // Left: playback, volume, time, A-B loop, bookmark
+  const left = [
     <i
       key='skip-previous'
-      className={'icon skip-previous float-left ' + prevClass}
+      className={'icon skip-previous ' + prevClass}
       onClick={dispatcher('previousTrack')}
       role='button'
+      title='Previous track (p)'
       aria-label='Previous track'
     >
       skip_previous
@@ -718,9 +717,10 @@ function renderPlayerControls (state) {
 
     <i
       key='play'
-      className='icon play-pause float-left'
+      className='icon play-pause'
       onClick={dispatcher('playPause')}
       role='button'
+      title={(state.playing.isPaused ? 'Play' : 'Pause') + ' (Space)'}
       aria-label={state.playing.isPaused ? 'Play' : 'Pause'}
     >
       {state.playing.isPaused ? 'play_arrow' : 'pause'}
@@ -728,143 +728,17 @@ function renderPlayerControls (state) {
 
     <i
       key='skip-next'
-      className={'icon skip-next float-left ' + nextClass}
+      className={'icon skip-next ' + nextClass}
       onClick={dispatcher('nextTrack')}
       role='button'
+      title='Next track (n)'
       aria-label='Next track'
     >
       skip_next
-    </i>,
-
-    <i
-      key='fullscreen'
-      className='icon fullscreen float-right'
-      onClick={dispatcher('toggleFullScreen')}
-      role='button'
-      aria-label={state.window.isFullScreen ? 'Exit full screen' : 'Enter full screen'}
-    >
-      {state.window.isFullScreen ? 'fullscreen_exit' : 'fullscreen'}
     </i>
   ]
 
-  // Bookmark this moment
-  const torrentSummary = state.getPlayingTorrentSummary()
-  const nearBookmark = torrentSummary && Bookmarks.getBookmarks(torrentSummary, state.playing.fileIndex)
-    .some((b) => Math.abs(b.time - state.playing.currentTime) < 1)
-  elements.push(
-    <i
-      key='bookmark'
-      className={'icon bookmark float-right' + (nearBookmark ? ' active' : '')}
-      onClick={dispatcher('addBookmark')}
-      role='button'
-      title='Bookmark this moment (m)'
-      aria-label='Bookmark this moment'
-    >
-      {nearBookmark ? 'bookmark' : 'bookmark_border'}
-    </i>
-  )
-
-  // Shrink into the mini player, and keep browsing
-  elements.push(
-    <i
-      key='mini-player'
-      className='icon mini-player float-right'
-      onClick={dispatcher('toggleMiniPlayer')}
-      role='button'
-      title='Mini player (i)'
-      aria-label='Mini player'
-    >
-      picture_in_picture
-    </i>
-  )
-
-  // Pop the video out into a floating window, on top of other apps
-  if (state.playing.type === 'video' && document.pictureInPictureEnabled) {
-    elements.push(
-      <i
-        key='pip'
-        className={'icon pip float-right' + (state.playing.isPip || state.playing.customPip ? ' active' : '')}
-        onClick={dispatcher('togglePictureInPicture')}
-        role='button'
-        title={state.playing.isPip || state.playing.customPip
-          ? 'Exit picture-in-picture (Shift+P)'
-          : 'Picture-in-picture (Shift+P)'}
-        aria-label='Picture-in-picture'
-      >
-        open_in_new
-      </i>
-    )
-  }
-
-  if (state.playing.type === 'video') {
-    // Show closed captions icon
-    elements.push((
-      <i
-        key='subtitles'
-        className={'icon closed-caption float-right ' + captionsClass}
-        onClick={handleSubtitles}
-        role='button'
-        aria-label='Closed captions'
-      >
-        closed_caption
-      </i>
-    ), (
-      <i
-        key='audio-tracks'
-        className={'icon multi-audio float-right ' + multiAudioClass}
-        onClick={handleAudioTracks}
-      >
-        library_music
-      </i>
-    ))
-  }
-
-  // If we've detected a Chromecast or AppleTV, the user can play video there
-  const castTypes = ['chromecast', 'airplay', 'dlna']
-  const isCastingAnywhere = castTypes.some(
-    (castType) => state.playing.location.startsWith(castType))
-
-  // Add the cast buttons. Icons for each cast type, connected/disconnected:
-  const buttonIcons = {
-    chromecast: { true: 'cast_connected', false: 'cast' },
-    airplay: { true: 'airplay', false: 'airplay' },
-    dlna: { true: 'tv', false: 'tv' }
-  }
-  castTypes.forEach(castType => {
-    // Do we show this button (eg. the Chromecast button) at all?
-    const isCasting = state.playing.location.startsWith(castType)
-    const player = state.devices[castType]
-    if ((!player || player.getDevices().length === 0) && !isCasting) return
-
-    // Show the button. Three options for eg the Chromecast button:
-    let buttonClass, buttonHandler
-    if (isCasting) {
-      // Option 1: we are currently connected to Chromecast. Button stops the cast.
-      buttonClass = 'active'
-      buttonHandler = dispatcher('stopCasting')
-    } else if (isCastingAnywhere) {
-      // Option 2: we are currently connected somewhere else. Button disabled.
-      buttonClass = 'disabled'
-      buttonHandler = undefined
-    } else {
-      // Option 3: we are not connected anywhere. Button opens Chromecast menu.
-      buttonClass = ''
-      buttonHandler = dispatcher('toggleCastMenu', castType)
-    }
-    const buttonIcon = buttonIcons[castType][isCasting]
-
-    elements.push((
-      <i
-        key={castType}
-        className={'icon device float-right ' + buttonClass}
-        onClick={buttonHandler}
-      >
-        {buttonIcon}
-      </i>
-    ))
-  })
-
-  // Render volume slider
+  // Volume slider
   const volume = state.playing.volume
   const volumeIcon = 'volume_' + (
     volume === 0
@@ -880,32 +754,34 @@ function renderPlayerControls (state) {
       'color-stop(' + (volume * 100) + '%, #eee), ' +
       'color-stop(' + (volume * 100) + '%, #727272))'
   }
-
-  elements.push((
-    <div key='volume' className='volume float-left'>
+  left.push((
+    <div key='volume' className='volume'>
       <i
-        className='icon volume-icon float-left'
+        className='icon volume-icon'
         onMouseDown={handleVolumeMute}
         role='button'
-        aria-label='Mute'
+        title={volume === 0 ? 'Unmute' : 'Mute'}
+        aria-label={volume === 0 ? 'Unmute' : 'Mute'}
       >
         {volumeIcon}
       </i>
       <input
-        className='volume-slider float-right'
+        className='volume-slider'
         type='range' min='0' max='1' step='0.05'
         value={volume}
         onChange={handleVolumeScrub}
         style={volumeStyle}
+        title={'Volume: ' + Math.round(volume * 100) + '% (Up/Down)'}
+        aria-label='Volume'
       />
     </div>
   ))
 
-  // Show video playback progress
+  // Playback progress
   const currentTimeStr = formatTime(state.playing.currentTime, state.playing.duration)
   const durationStr = formatTime(state.playing.duration, state.playing.duration)
-  elements.push((
-    <span key='time' className='time float-left'>
+  left.push((
+    <span key='time' className='time'>
       {currentTimeStr} / {durationStr}
     </span>
   ))
@@ -919,8 +795,8 @@ function renderPlayerControls (state) {
     const title = transcode.mode === 'convert'
       ? 'WebTorrent can\'t play this video by itself, so FFmpeg converts it as it plays'
       : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
-    elements.push((
-      <span key='transcode' className='transcode-badge float-left' title={title}>{label}</span>
+    left.push((
+      <span key='transcode' className='transcode-badge' title={title}>{label}</span>
     ))
   }
 
@@ -933,10 +809,10 @@ function renderPlayerControls (state) {
       a: `A-B loop: A at ${formatTime(loop.a, state.playing.duration)}. Set point B here (b)`,
       on: `Looping ${formatTime(loop.a, state.playing.duration)} to ${formatTime(loop.b, state.playing.duration)}. Clear (b)`
     }[loopState]
-    elements.push((
+    left.push((
       <span
         key='ab-loop'
-        className={'ab-loop float-left ab-loop-' + loopState}
+        className={'ab-loop ab-loop-' + loopState}
         onClick={dispatcher('toggleABLoop')}
         role='button'
         title={loopTitle}
@@ -947,14 +823,94 @@ function renderPlayerControls (state) {
     ))
   }
 
-  // Render playback rate
+  // Bookmark this moment
+  const torrentSummary = state.getPlayingTorrentSummary()
+  const nearBookmark = torrentSummary && Bookmarks.getBookmarks(torrentSummary, state.playing.fileIndex)
+    .some((b) => Math.abs(b.time - state.playing.currentTime) < 1)
+  left.push(
+    <i
+      key='bookmark'
+      className={'icon bookmark' + (nearBookmark ? ' active' : '')}
+      onClick={dispatcher('addBookmark')}
+      role='button'
+      title='Bookmark this moment (m)'
+      aria-label='Bookmark this moment'
+    >
+      {nearBookmark ? 'bookmark' : 'bookmark_border'}
+    </i>
+  )
+
+  // Playback rate
   if (state.playing.playbackRate !== 1) {
-    elements.push((
-      <span key='rate' className='rate float-left'>
+    left.push((
+      <span key='rate' className='rate' title='Playback speed (< and > to change)'>
         {state.playing.playbackRate}x
       </span>
     ))
   }
+
+  // Right: picture-in-picture, full screen, and a menu with everything else
+  const right = []
+
+  // While casting, its button stays out, to stop casting
+  const castTypes = ['chromecast', 'airplay', 'dlna']
+  const castNames = { chromecast: 'Chromecast', airplay: 'AirPlay', dlna: 'DLNA' }
+  const castIcons = { chromecast: 'cast_connected', airplay: 'airplay', dlna: 'tv' }
+  const castingTo = castTypes.find((castType) => state.playing.location.startsWith(castType))
+  if (castingTo) {
+    right.push((
+      <i
+        key='casting'
+        className='icon device active'
+        onClick={dispatcher('stopCasting')}
+        role='button'
+        title={'Stop casting to ' + castNames[castingTo]}
+        aria-label={'Stop casting to ' + castNames[castingTo]}
+      >
+        {castIcons[castingTo]}
+      </i>
+    ))
+  }
+
+  // Pop the video out into a floating window, on top of other apps
+  if (state.playing.type === 'video' && document.pictureInPictureEnabled) {
+    const inPip = state.playing.isPip || state.playing.customPip
+    right.push(
+      <i
+        key='pip'
+        className={'icon pip' + (inPip ? ' active' : '')}
+        onClick={dispatcher('togglePictureInPicture')}
+        role='button'
+        title={inPip ? 'Exit picture-in-picture (Shift+P)' : 'Picture-in-picture (Shift+P)'}
+        aria-label={inPip ? 'Exit picture-in-picture' : 'Picture-in-picture'}
+      >
+        open_in_new
+      </i>
+    )
+  }
+
+  right.push(
+    <i
+      key='fullscreen'
+      className='icon fullscreen'
+      onClick={dispatcher('toggleFullScreen')}
+      role='button'
+      title={state.window.isFullScreen ? 'Exit full screen (f)' : 'Full screen (f)'}
+      aria-label={state.window.isFullScreen ? 'Exit full screen' : 'Full screen'}
+    >
+      {state.window.isFullScreen ? 'fullscreen_exit' : 'fullscreen'}
+    </i>,
+    <i
+      key='more'
+      className={'icon more' + (state.playing.showMoreMenu ? ' active' : '')}
+      onClick={dispatcher('toggleMoreMenu')}
+      role='button'
+      title='More'
+      aria-label='More'
+    >
+      more_vert
+    </i>
+  )
 
   const emptyImage = new window.Image(0, 0)
   emptyImage.src = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs%3D'
@@ -1006,31 +962,74 @@ function renderPlayerControls (state) {
     dispatch('setVolume', e.target.value)
   }
 
-  function handleSubtitles (e) {
-    if (!state.playing.subtitles.tracks.length || e.ctrlKey || e.metaKey) {
-      // if no subtitles available select it
-      dispatch('openSubtitles')
-    } else {
-      dispatch('toggleSubtitlesMenu')
-    }
-  }
-
-  function handleAudioTracks () {
-    dispatch('toggleAudioTracksMenu')
-  }
-
   return (
     <div
       key='controls' className='controls'
       onMouseEnter={dispatcher('mediaControlsMouseEnter')}
       onMouseLeave={dispatcher('mediaControlsMouseLeave')}
     >
-      {elements}
+      {renderPreview(state)}
+      {playbackBar}
+      <div className='controls-left'>{left}</div>
+      <div className='controls-right'>{right}</div>
+      {renderMoreMenu(state, { castTypes, castNames, castingTo, captionsActive: captionsClass === 'active' })}
       {renderCastOptions(state)}
       {renderSubtitleOptions(state)}
       {renderAudioTrackOptions(state)}
     </div>
   )
+}
+
+// The player's "more" menu: subtitles, audio track, mini player, casting
+function renderMoreMenu (state, { castTypes, castNames, castingTo, captionsActive }) {
+  if (!state.playing.showMoreMenu) return null
+  const close = () => dispatch('toggleMoreMenu')
+  const item = (key, icon, label, onClick, { disabled, title, active } = {}) => (
+    <li
+      key={key}
+      className={(disabled ? 'disabled' : '') + (active ? ' active' : '')}
+      title={title}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (disabled) return
+        close()
+        onClick()
+      }}
+    >
+      <i className='icon'>{icon}</i>
+      {label}
+    </li>
+  )
+
+  const items = []
+  if (state.playing.type === 'video') {
+    const hasSubtitles = state.playing.subtitles.tracks.length > 0
+    items.push(item('subtitles', 'closed_caption',
+      hasSubtitles ? 'Subtitles' : 'Add subtitles...',
+      () => dispatch(hasSubtitles ? 'toggleSubtitlesMenu' : 'openSubtitles'),
+      { active: captionsActive, title: hasSubtitles ? 'Choose subtitles' : 'Open a subtitles file' }))
+    if (state.playing.audioTracks.tracks.length > 1) {
+      items.push(item('audio-tracks', 'library_music', 'Audio track',
+        () => dispatch('toggleAudioTracksMenu'), { title: 'Choose the audio track' }))
+    }
+  }
+  items.push(item('mini-player', 'picture_in_picture', 'Mini player',
+    () => dispatch('toggleMiniPlayer'), { title: 'Shrink into the mini player, and keep browsing (i)' }))
+
+  // Casting: a device type is listed once one of its devices is found
+  castTypes.forEach((castType) => {
+    const player = state.devices[castType]
+    if (!player || player.getDevices().length === 0 || castType === castingTo) return
+    items.push(item('cast-' + castType, castType === 'dlna' ? 'tv' : castType === 'airplay' ? 'airplay' : 'cast',
+      'Cast to ' + castNames[castType] + '...',
+      () => dispatch('toggleCastMenu', castType),
+      { disabled: !!castingTo, title: castingTo ? 'Already casting' : 'Play on a ' + castNames[castType] + ' device' }))
+  })
+
+  return [
+    <div key='more-backdrop' className='more-menu-backdrop' onClick={close} />,
+    <ul key='more-menu' className='options-list more-menu'>{items}</ul>
+  ]
 }
 
 // Custom picture-in-picture: a bar along the top, on hover
@@ -1115,6 +1114,7 @@ function renderMiniControls (state) {
         <i
           className={'icon mini-prev' + (Playlist.hasPrevious(state) ? '' : ' disabled')}
           role='button'
+          title='Previous track (p)'
           aria-label='Previous track'
           onClick={dispatcher('previousTrack')}
         >
@@ -1123,6 +1123,7 @@ function renderMiniControls (state) {
         <i
           className='icon mini-play-pause'
           role='button'
+          title={(playing.isPaused ? 'Play' : 'Pause') + ' (Space)'}
           aria-label={playing.isPaused ? 'Play' : 'Pause'}
           onClick={dispatcher('playPause')}
         >
@@ -1131,6 +1132,7 @@ function renderMiniControls (state) {
         <i
           className={'icon mini-next' + (Playlist.hasNext(state) ? '' : ' disabled')}
           role='button'
+          title='Next track (n)'
           aria-label='Next track'
           onClick={dispatcher('nextTrack')}
         >

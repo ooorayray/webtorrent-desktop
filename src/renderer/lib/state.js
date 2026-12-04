@@ -126,7 +126,8 @@ function getDefaultPlayState () {
     startTime: null, /* where playback of this file was asked to start, in seconds */
     transcode: null, /* played through FFmpeg: { status, url, offset, mode, ... } (see media-controller.js) */
     customPip: false, /* playing in our own picture-in-picture window (see pip-window.js) */
-    pipFromPlayer: false /* the custom picture-in-picture window was opened from the player screen */
+    pipFromPlayer: false, /* the custom picture-in-picture window was opened from the player screen */
+    showMoreMenu: false /* the player's "more" menu (subtitles, audio track, casting...) is open */
   }
 }
 
