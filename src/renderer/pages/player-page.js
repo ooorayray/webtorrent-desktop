@@ -113,10 +113,12 @@ function renderMedia (state) {
     if (state.playing.playbackRate !== mediaElement.playbackRate) {
       mediaElement.playbackRate = state.playing.playbackRate
     }
-    // Set volume
-    if (state.playing.setVolume !== null && isFinite(state.playing.setVolume)) {
-      mediaElement.volume = state.playing.setVolume
-      state.playing.setVolume = null
+    // Volume: state.playing.volume is what the user picked (and is saved).
+    // Keep the <video> tag at it, including a new one (the mini player's, or
+    // after the source changes), which starts at full volume.
+    const volume = state.playing.volume
+    if (Number.isFinite(volume) && Math.abs(mediaElement.volume - volume) > 0.001) {
+      mediaElement.volume = volume
     }
 
     // Switch to the newly added subtitle track, if available
@@ -152,8 +154,6 @@ function renderMedia (state) {
       const isSelectedTrack = j === state.playing.audioTracks.selectedIndex
       audioTracks[j].enabled = isSelectedTrack
     }
-
-    state.playing.volume = mediaElement.volume
   }
 
   // Add subtitles to the <video> tag

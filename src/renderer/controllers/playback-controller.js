@@ -314,13 +314,14 @@ module.exports = class PlaybackController {
   // Set the volume to some value in [0, 1]
   setVolume (volume) {
     // check if its in [0.0 - 1.0] range
-    volume = Math.max(0, Math.min(1, volume))
+    volume = Math.max(0, Math.min(1, Number(volume)))
+    if (!Number.isFinite(volume)) return
 
     const state = this.state
     if (isCasting(state)) {
       Cast.setVolume(volume)
     } else {
-      state.playing.setVolume = volume
+      state.playing.volume = volume // The <video> tag follows it: see renderMedia
     }
 
     // Remember it for the next video, and the next time the app starts
@@ -356,7 +357,7 @@ module.exports = class PlaybackController {
 
     // Start at the volume the user last picked (saved across restarts)
     const volume = state.saved.prefs.volume
-    if (Number.isFinite(volume)) state.playing.setVolume = Math.max(0, Math.min(1, volume))
+    if (Number.isFinite(volume)) state.playing.volume = Math.max(0, Math.min(1, volume))
 
     // update UI to show pending playback
     sound.play('PLAY')
