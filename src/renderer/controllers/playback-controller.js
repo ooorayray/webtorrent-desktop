@@ -182,6 +182,7 @@ module.exports = class PlaybackController {
       Cast.pause()
     }
     ipcRenderer.send('onPlayerPause')
+    dispatch('stateSave') // Save where it is, for resuming later
   }
 
   // Skip specified number of seconds (backwards if negative)
@@ -612,6 +613,10 @@ module.exports = class PlaybackController {
 
   closePlayer () {
     console.log('closePlayer')
+
+    // Save where it is, for resuming later (the position is kept on the file
+    // summary as it plays, but only written to disk when the state is saved)
+    dispatch('stateSave')
 
     // Close the picture-in-picture window, if any
     if (document.pictureInPictureElement) {
