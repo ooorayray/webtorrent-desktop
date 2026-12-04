@@ -491,6 +491,13 @@ function resumeTorrents () {
 }
 
 // Set window dimensions to match video dimensions or fill the screen
+// The window has two sizes, each remembered as the user last left it: the
+// list's (state.saved.bounds) and the player's (state.saved.playerBounds).
+// Entering the player switches to the player's size; leaving it (to the
+// list, the mini player or picture-in-picture) switches back: see
+// restoreBounds() in playback-controller.js. The first time, the player's
+// size is fitted to the video.
+//   dimensions: the video's size, in pixels
 function setDimensions (dimensions) {
   // Preferences: "Keep Window Size When Playing"
   if (state.saved.prefs.keepWindowSize) {
@@ -504,14 +511,33 @@ function setDimensions (dimensions) {
     return
   }
 
-  // Save the bounds of the window for later. See restoreBounds()
+  if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
+    state.playing.videoSize = { width: dimensions.width, height: dimensions.height }
+  }
+
+  // Already at the player's size
+  if (state.window.bounds) return
+
+  // The list's size, to go back to. See restoreBounds()
   state.window.bounds = {
     x: window.screenX,
     y: window.screenY,
     width: window.outerWidth,
     height: window.outerHeight
   }
-  state.window.wasMaximized = remote.getCurrentWindow().isMaximized()
+  state.window.wasMaximized = false
+
+  // The player's size, as the user last left it
+  const playerBounds = state.saved.playerBounds
+  if (playerBounds && playerBounds.width > 0 && playerBounds.height > 0) {
+    ipcRenderer.send('setAspectRatio', 0)
+    ipcRenderer.send('setBounds', Object.assign({}, playerBounds))
+    return
+  }
+
+  // First time: fit the window to the video
+  if (!state.playing.videoSize) return
+  dimensions = state.playing.videoSize
 
   // Limit window size to screen size
   const screenWidth = window.screen.width
@@ -729,9 +755,16 @@ function onFullscreenChanged (e, isFullScreen) {
   update()
 }
 
+// Remembers the window's size: the list's, or the player's while it's at
+// the player's size (see setDimensions). Not maximized or full screen.
 function onWindowBoundsChanged (e, newBounds) {
   if (state.location.url() !== 'player') {
     state.saved.bounds = newBounds
+    dispatch('stateSave')
+  } else if (state.window.bounds && !state.window.isFullScreen) {
+    const win = remote.getCurrentWindow()
+    if (win.isMaximized() || win.isFullScreen() || win.isMinimized()) return
+    state.saved.playerBounds = newBounds
     dispatch('stateSave')
   }
 }

@@ -536,8 +536,11 @@ module.exports = class PlaybackController {
     state.playing.mouseStationarySince = new Date().getTime()
     const fileSummary = state.getPlayingFileSummary()
     if (fileSummary) state.window.title = fileSummary.name
-    // Don't resize the window here: it's only fitted once, when a video first
-    // starts playing (see setDimensions in main.js)
+    // Back to the player's size (see setDimensions in main.js). The video's
+    // size is known from when it started playing.
+    if (state.playing.type === 'video' && state.playing.location === 'local' && state.playing.videoSize) {
+      dispatch('setDimensions', state.playing.videoSize)
+    }
   }
 
   // Mini player: click to go back to the player screen
@@ -764,9 +767,20 @@ function isCasting (state) {
     state.playing.location === 'dlna'
 }
 
+// Leaving the player: remember its size, and go back to the list's (see
+// setDimensions in main.js)
 function restoreBounds (state) {
   ipcRenderer.send('setAspectRatio', 0)
   if (state.window.bounds) {
+    rememberPlayerBounds(state)
     ipcRenderer.send('setBounds', state.window.bounds, false)
+    state.window.bounds = null // At the list's size again
   }
+}
+
+function rememberPlayerBounds (state) {
+  const win = require('@electron/remote').getCurrentWindow()
+  if (win.isMaximized() || win.isFullScreen() || win.isMinimized() || state.window.isFullScreen) return
+  state.saved.playerBounds = win.getBounds()
+  dispatch('stateSave')
 }
