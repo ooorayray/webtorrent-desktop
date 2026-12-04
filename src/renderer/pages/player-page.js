@@ -71,7 +71,7 @@ module.exports = class Player extends React.Component {
 
   onComponentWillUnmount () {
     // Unload the media element so that Chromium stops trying to fetch data
-    const tag = PipWindow.getDocument().querySelector('audio,video')
+    const tag = PipWindow.getDocument().querySelector('.player .letterbox audio, .player .letterbox video')
     if (!tag) return
     tag.pause()
     tag.src = ''
@@ -96,7 +96,10 @@ function renderMedia (state) {
   const transcode = state.playing.transcode
   const offset = transcode ? transcode.offset : 0
 
-  const mediaElement = PipWindow.getDocument().querySelector(state.playing.type)
+  // The player's own <video>, inside .letterbox: not the hidden one for the
+  // scrubber's thumbnails, which exists first (with the controls), and would
+  // otherwise get the resume position, while the video starts at 0
+  const mediaElement = PipWindow.getDocument().querySelector('.player .letterbox ' + state.playing.type)
   if (mediaElement !== null) {
     if (navigator.mediaSession.metadata === null && mediaElement.played.length !== 0) {
       navigator.mediaSession.metadata = new MediaMetadata({

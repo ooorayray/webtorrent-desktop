@@ -118,7 +118,7 @@ module.exports = class PlaybackController {
 
     // force rerendering if window is hidden,
     // in order to bypass `raf` and play/pause media immediately
-    const mediaTag = PipWindow.getDocument().querySelector('video,audio')
+    const mediaTag = getMainMedia()
     if (!state.window.isVisible && mediaTag) {
       if (state.playing.isPaused) mediaTag.play()
       else mediaTag.pause()
