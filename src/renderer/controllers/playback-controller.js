@@ -11,6 +11,8 @@ const TorrentSummary = require('../lib/torrent-summary')
 const Playlist = require('../lib/playlist')
 const Bookmarks = require('../lib/bookmarks')
 const State = require('../lib/state')
+const FFmpeg = require('../lib/ffmpeg')
+const Transcoder = require('../lib/transcoder')
 
 // Controls playback of torrents and files within torrents
 // both local (<video>,<audio>,external player) and remote (cast)
@@ -194,6 +196,7 @@ module.exports = class PlaybackController {
       return console.trace()
     }
     if (isCasting(this.state)) Cast.seek(time)
+    else if (this.state.playing.transcode) dispatch('seekTranscode', time) // FFmpeg restarts there
     else this.state.playing.jumpToTime = time
   }
 
@@ -202,8 +205,7 @@ module.exports = class PlaybackController {
   toggleABLoop () {
     const state = this.state
     if (!this.isPlayerActive() || isCasting(state) || state.playing.location !== 'local') return
-    const media = getMainMedia()
-    const now = media ? media.currentTime : state.playing.currentTime
+    const now = getMediaTime(state)
     if (!Number.isFinite(now)) return
 
     const loop = state.playing.loop
@@ -227,8 +229,7 @@ module.exports = class PlaybackController {
     if (!this.isPlayerActive() || state.playing.fileIndex === null) return
     const torrentSummary = TorrentSummary.getByKey(state, state.playing.infoHash)
     if (!torrentSummary) return
-    const media = getMainMedia()
-    const time = media && !isCasting(state) ? media.currentTime : state.playing.currentTime
+    const time = isCasting(state) ? state.playing.currentTime : getMediaTime(state)
     if (Bookmarks.addBookmark(torrentSummary, state.playing.fileIndex, time)) {
       dispatch('stateSave')
     }
@@ -249,6 +250,13 @@ module.exports = class PlaybackController {
       if (!loop || loop.a === null || loop.b === null || !media) {
         clearInterval(this.abLoopTimer)
         this.abLoopTimer = null
+        return
+      }
+      const transcode = this.state.playing.transcode
+      if (transcode) {
+        // Played through FFmpeg: seeking restarts the stream, so wait for it
+        if (transcode.status !== 'ready') return
+        if (getMediaTime(this.state) >= loop.b || media.ended) this.skipTo(loop.a)
         return
       }
       if (media.currentTime >= loop.b || media.ended) {
@@ -399,6 +407,10 @@ module.exports = class PlaybackController {
       this.clearABLoop()
     }
 
+    // Stop any FFmpeg stream of the previous file
+    Transcoder.stopAll()
+    state.playing.transcode = null
+
     // update state
     state.playing.infoHash = infoHash
     state.playing.fileIndex = index
@@ -420,6 +432,7 @@ module.exports = class PlaybackController {
     }
     if (Number.isFinite(startTime)) jumpToTime = startTime
     state.playing.jumpToTime = jumpToTime
+    state.playing.startTime = jumpToTime // In case it ends up played through FFmpeg
 
     // if it's audio, parse out the metadata (artist, title, etc)
     if (torrentSummary.status === 'paused') {
@@ -450,6 +463,14 @@ module.exports = class PlaybackController {
       this.update()
       cb()
       return
+    }
+
+    // Formats Chromium never plays, or files that needed FFmpeg before: go
+    // straight to FFmpeg, if there is one (otherwise Chromium tries, and
+    // fails with the usual "can't play" dialog)
+    if ((Transcoder.isAlwaysConverted(fileSummary.name) || fileSummary.needsFFmpeg) &&
+        state.playing.type !== 'other' && FFmpeg.find(state.saved.prefs.ffmpegPath)) {
+      dispatch('startTranscode')
     }
 
     // otherwise, play the video
@@ -611,6 +632,9 @@ module.exports = class PlaybackController {
     // streaming it, pause it again
     const playedInfoHash = state.playing.infoHash
 
+    // Stop FFmpeg, if it was converting
+    Transcoder.stopAll()
+
     // Reset the window contents back to the home screen
     state.playing = State.getDefaultPlayState()
     state.server = null
@@ -640,6 +664,18 @@ module.exports = class PlaybackController {
 // The main <video> element (not the hidden one used for scrubber thumbnails)
 function getMainVideo () {
   return document.querySelector('.player .letterbox video')
+}
+
+// Where the playing file is, in seconds: the <video> tag's clock, plus where
+// the stream started when it's played through FFmpeg
+function getMediaTime (state) {
+  const media = getMainMedia()
+  if (!media) return state.playing.currentTime
+  const transcode = state.playing.transcode
+  if (!transcode) return media.currentTime
+  // Until the <video> tag switches to the new stream, its clock is the old one's
+  if (transcode.status !== 'ready' || media.src !== transcode.url) return state.playing.currentTime
+  return transcode.offset + media.currentTime
 }
 
 // The main <video> or <audio> element

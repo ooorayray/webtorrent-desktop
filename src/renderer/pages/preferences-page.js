@@ -12,6 +12,7 @@ const PathSelector = require('../components/path-selector')
 const { dispatch } = require('../lib/dispatcher')
 const config = require('../../config')
 const FileTags = require('../lib/file-tags')
+const FFmpeg = require('../lib/ffmpeg')
 
 class PreferencesPage extends React.Component {
   constructor (props) {
@@ -159,6 +160,45 @@ class PreferencesPage extends React.Component {
 
   handleExternalPlayerPathChange (filePath) {
     dispatch('updatePreferences', 'externalPlayerPath', filePath)
+  }
+
+  ffmpegPathSelector () {
+    const prefPath = this.props.state.saved.prefs.ffmpegPath
+    const found = FFmpeg.find(prefPath)
+    const download = FFmpeg.canDownload()
+    let description
+    if (found && found.source === 'preferences') {
+      description = 'WebTorrent uses this FFmpeg to play formats it can\'t play by itself (AVI, WMV, ' +
+        'MKV with AC-3/DTS audio...).'
+    } else if (found) {
+      const how = found.source === 'downloaded' ? 'downloaded' : 'found'
+      description = 'Formats WebTorrent can\'t play by itself (AVI, WMV, MKV with AC-3/DTS audio...) ' +
+        `play through FFmpeg, ${how} at ${found.path}. Choose another one here.`
+    } else {
+      const fallback = download
+        ? `: WebTorrent will offer to download it (${download.sizeMB} MB) when a file needs it, or choose one here.`
+        : '. Choose one here.'
+      description = 'Formats WebTorrent can\'t play by itself (AVI, WMV, MKV with AC-3/DTS audio...) can ' +
+        'play through FFmpeg. None was found' + fallback
+    }
+    return (
+      <Preference>
+        <p>{description}</p>
+        <PathSelector
+          dialog={{
+            title: 'Select ffmpeg',
+            properties: ['openFile']
+          }}
+          onChange={this.handleFFmpegPathChange}
+          title='FFmpeg'
+          value={prefPath || ''}
+        />
+      </Preference>
+    )
+  }
+
+  handleFFmpegPathChange (filePath) {
+    dispatch('updatePreferences', 'ffmpegPath', filePath || null)
   }
 
   autoAddTorrentsCheckbox () {
@@ -413,6 +453,7 @@ class PreferencesPage extends React.Component {
         <PreferencesSection title='Playback'>
           {this.openExternalPlayerCheckbox()}
           {this.externalPlayerPathSelector()}
+          {this.ffmpegPathSelector()}
           {this.highestPlaybackPriorityCheckbox()}
           {this.miniPlayerCheckbox()}
           {this.keepWindowSizeCheckbox()}

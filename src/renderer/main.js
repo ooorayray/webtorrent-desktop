@@ -351,6 +351,9 @@ const dispatchHandlers = {
   mediaControlsMouseLeave: () => controllers.media().controlsMouseLeave(),
   openExternalPlayer: () => controllers.media().openExternalPlayer(),
   externalPlayerNotFound: () => controllers.media().externalPlayerNotFound(),
+  startTranscode: (opts) => controllers.media().startTranscode(opts),
+  seekTranscode: (time) => controllers.media().seekTranscode(time),
+  downloadFFmpeg: () => controllers.media().downloadFFmpeg(),
 
   // Remote casting: Chromecast, Airplay, etc
   toggleCastMenu: (deviceType) => lazyLoadCast().toggleMenu(deviceType),

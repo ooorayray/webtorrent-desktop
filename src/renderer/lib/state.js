@@ -122,7 +122,9 @@ function getDefaultPlayState () {
     isPip: false, /* video is in a picture-in-picture window */
     closeOnLeave: false, /* leaving the player screen stops playback instead of going mini */
     windowFitted: false, /* the window was already fitted to a video since the player opened */
-    loop: { a: null, b: null } /* A-B loop points, in seconds. Loops once both are set */
+    loop: { a: null, b: null }, /* A-B loop points, in seconds. Loops once both are set */
+    startTime: null, /* where playback of this file was asked to start, in seconds */
+    transcode: null /* played through FFmpeg: { status, url, offset, mode, ... } (see media-controller.js) */
   }
 }
 
@@ -151,6 +153,7 @@ function setupStateSaved () {
       keepWindowSize: false, /* never resize the window to fit a video */
       volume: 1, /* last player volume, in [0, 1] */
       confirmRemoveTorrent: true, /* ask before removing a torrent from the list */
+      ffmpegPath: null, /* FFmpeg, for formats WebTorrent can't play. null: find or download it */
       torrentBackground: 'show', /* torrent list poster images: 'show', 'blur' or 'hide' */
       recentTagsCount: 5, /* how many recently used tags the tag picker shows */
       writeFileTags: true /* also write tags to the files, through File Meta (Windows) */

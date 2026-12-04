@@ -70,6 +70,11 @@ function renderMedia (state) {
   // Unfortunately, play/pause can't be done just by modifying HTML.
   // Instead, grab the DOM node and play/pause it if necessary
   // Get the <video> or <audio> tag
+  // Played through FFmpeg (see transcoder.js): its stream starts at
+  // transcode.offset, which is added to the <video> tag's own clock
+  const transcode = state.playing.transcode
+  const offset = transcode ? transcode.offset : 0
+
   const mediaElement = document.querySelector(state.playing.type)
   if (mediaElement !== null) {
     if (navigator.mediaSession.metadata === null && mediaElement.played.length !== 0) {
@@ -99,8 +104,9 @@ function renderMedia (state) {
     } else if (!state.playing.isPaused && mediaElement.paused) {
       mediaElement.play()
     }
-    // When the user clicks or drags on the progress bar, jump to that position
-    if (state.playing.jumpToTime != null) {
+    // When the user clicks or drags on the progress bar, jump to that position.
+    // (Streams converted by FFmpeg seek by restarting: see seekTranscode)
+    if (state.playing.jumpToTime != null && !transcode) {
       mediaElement.currentTime = state.playing.jumpToTime
       state.playing.jumpToTime = null
     }
@@ -122,8 +128,14 @@ function renderMedia (state) {
 
     // Save video position
     const file = state.getPlayingFileSummary()
-    file.currentTime = state.playing.currentTime = mediaElement.currentTime
-    file.duration = state.playing.duration = mediaElement.duration
+    if (!transcode) {
+      file.currentTime = state.playing.currentTime = mediaElement.currentTime
+      file.duration = state.playing.duration = mediaElement.duration
+    } else if (transcode.status === 'ready' && mediaElement.src === transcode.url) {
+      file.currentTime = state.playing.currentTime = offset + (mediaElement.currentTime || 0)
+      const duration = transcode.duration || offset + mediaElement.duration
+      if (Number.isFinite(duration)) file.duration = state.playing.duration = duration
+    }
 
     // Save selected subtitle
     if (state.playing.subtitles.selectedIndex !== -1) {
@@ -133,8 +145,9 @@ function renderMedia (state) {
       delete file.selectedSubtitle
     }
 
-    // Switch to selected audio track
-    const audioTracks = mediaElement.audioTracks || []
+    // Switch to selected audio track. (Through FFmpeg, the stream has only
+    // the selected one: see seekTranscode)
+    const audioTracks = (!transcode && mediaElement.audioTracks) || []
     for (let j = 0; j < audioTracks.length; j++) {
       const isSelectedTrack = j === state.playing.audioTracks.selectedIndex
       audioTracks[j].enabled = isSelectedTrack
@@ -154,7 +167,7 @@ function renderMedia (state) {
           default={isSelected}
           label={track.label}
           kind='subtitles'
-          src={track.buffer}
+          src={shiftSubtitles(track.buffer, offset)}
         />
       )
     })
@@ -162,9 +175,13 @@ function renderMedia (state) {
 
   // Create the <audio> or <video> tag
   const MediaTagName = state.playing.type
+  // (While FFmpeg restarts for a seek, the old stream keeps playing)
+  const src = transcode
+    ? (transcode.url || undefined)
+    : Playlist.getCurrentLocalURL(state)
   const mediaTag = (
     <MediaTagName
-      src={Playlist.getCurrentLocalURL(state)}
+      src={src}
       onDoubleClick={dispatcher('toggleFullScreen')}
       onClick={dispatcher('playPause')}
       onLoadedMetadata={onLoadedMetadata}
@@ -200,7 +217,8 @@ function renderMedia (state) {
         dispatch('mediaError', 'Video codec unsupported')
       }
 
-      if (mediaElement.audioTracks.length === 0) {
+      // (Through FFmpeg, a file may just have no audio)
+      if (mediaElement.audioTracks.length === 0 && !(transcode && !transcode.hasAudio)) {
         dispatch('mediaError', 'Audio codec unsupported')
       }
 
@@ -219,7 +237,8 @@ function renderMedia (state) {
         dispatch('setDimensions', dimensions)
       }
 
-      // set audioTracks
+      // set audioTracks (through FFmpeg, they come from FFmpeg instead)
+      if (transcode) return
       const tracks = []
       for (let i = 0; i < mediaElement.audioTracks.length; i++) {
         tracks.push({
@@ -868,6 +887,20 @@ function renderPlayerControls (state) {
     </span>
   ))
 
+  // Played through FFmpeg
+  const transcode = state.playing.transcode
+  if (transcode && state.playing.location === 'local') {
+    const label = transcode.status !== 'ready'
+      ? 'FFmpeg...'
+      : transcode.mode === 'convert' ? 'Converting' : 'FFmpeg'
+    const title = transcode.mode === 'convert'
+      ? 'WebTorrent can\'t play this video by itself, so FFmpeg converts it as it plays'
+      : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
+    elements.push((
+      <span key='transcode' className='transcode-badge float-left' title={title}>{label}</span>
+    ))
+  }
+
   // A-B loop button: A, then B, then off
   if (state.playing.location === 'local') {
     const loop = state.playing.loop
@@ -1092,9 +1125,11 @@ function renderPreview (state) {
 
   const height = 70
   let width = 0
+  // Streams converted by FFmpeg can't be seeked for thumbnails: time only
+  const thumbnails = !state.playing.transcode
 
   // The hidden <video> decodes frames; the canvas shows cached thumbnails
-  const previewEl = document.querySelector('video#preview')
+  const previewEl = thumbnails && document.querySelector('video#preview')
   if (previewEl !== null && previewXCoord !== null) {
     PreviewFrames.show(previewEl, time)
 
@@ -1115,20 +1150,24 @@ function renderPreview (state) {
         display: previewXCoord == null && 'none' // Hide preview when XCoord unset
       }}
     >
-      <div style={{ width, height, backgroundColor: 'black' }}>
-        <canvas
-          id='preview-canvas'
-          style={{ width, height, display: 'block', border: '1px solid lightgrey', borderRadius: 2 }}
-        />
-        <video
-          src={Playlist.getCurrentLocalURL(state)}
-          id='preview'
-          muted
-          preload='metadata'
-          // Kept rendered (not display: none) so the browser still decodes frames
-          style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
-        />
-      </div>
+      {thumbnails
+        ? (
+          <div style={{ width, height, backgroundColor: 'black' }}>
+            <canvas
+              id='preview-canvas'
+              style={{ width, height, display: 'block', border: '1px solid lightgrey', borderRadius: 2 }}
+            />
+            <video
+              src={Playlist.getCurrentLocalURL(state)}
+              id='preview'
+              muted
+              preload='metadata'
+              // Kept rendered (not display: none) so the browser still decodes frames
+              style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+            />
+          </div>
+          )
+        : null}
       <p
         style={{
           textAlign: 'center', margin: 5, textShadow: '0 0 2px rgba(0,0,0,.5)', color: '#eee'
@@ -1241,4 +1280,27 @@ function formatTime (time, total) {
   const seconds = `0${Math.floor(time % 60)}`.slice(-2)
 
   return (totalHours > 0 ? hours + ':' : '') + minutes + ':' + seconds
+}
+
+// Subtitles for a stream converted by FFmpeg, which starts `offset` seconds
+// into the file: shift the cues to match. `buffer` is a data: URL of WebVTT
+const shiftedSubtitles = new Map()
+function shiftSubtitles (buffer, offset) {
+  if (!offset || !buffer || !buffer.startsWith('data:text/vtt;base64,')) return buffer
+  const key = offset + ':' + buffer
+  if (!shiftedSubtitles.has(key)) {
+    if (shiftedSubtitles.size > 10) shiftedSubtitles.clear()
+    const text = Buffer.from(buffer.slice(buffer.indexOf(',') + 1), 'base64').toString('utf8')
+    const shift = (time) => {
+      const parts = time.split(':').map(Number)
+      const seconds = Math.max(0, parts.reduce((total, part) => total * 60 + part, 0) - offset)
+      const pad = (n, width) => String(n).padStart(width, '0')
+      return pad(Math.floor(seconds / 3600), 2) + ':' + pad(Math.floor(seconds / 60) % 60, 2) + ':' +
+        pad(Math.floor(seconds % 60), 2) + '.' + pad(Math.round((seconds % 1) * 1000) % 1000, 3)
+    }
+    const shifted = text.replace(/((?:\d+:)?\d{2}:\d{2}\.\d{3}) --> ((?:\d+:)?\d{2}:\d{2}\.\d{3})/g,
+      (match, from, to) => shift(from) + ' --> ' + shift(to))
+    shiftedSubtitles.set(key, 'data:text/vtt;base64,' + Buffer.from(shifted, 'utf8').toString('base64'))
+  }
+  return shiftedSubtitles.get(key)
 }
