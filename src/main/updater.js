@@ -7,7 +7,9 @@
 // directly), the user is told about the new version and given its page.
 //
 // Checks run at startup, quietly, and from Help > Check for Updates, which
-// reports what it found.
+// reports what it found. Either way, once an update has downloaded the user
+// is asked to restart into it (after playback, if something is playing), or
+// it's installed the next time the app starts.
 
 module.exports = {
   init,
@@ -28,8 +30,21 @@ let checking = false
 let manual = false // The current check was asked for: report its outcome
 let downloaded = null // Version downloaded and waiting for a restart
 let pendingVersion = null // Version Squirrel is checking for, if known
+let playerOpen = false
+let askAfterPlayback = false
 
 function init () {
+  // Don't interrupt playback with the "restart to update" question
+  ipcMain.on('onPlayerOpen', () => {
+    playerOpen = true
+  })
+  ipcMain.on('onPlayerClose', () => {
+    playerOpen = false
+    if (askAfterPlayback && downloaded) {
+      askAfterPlayback = false
+      askToRestart(downloaded)
+    }
+  })
   check(false)
 }
 
@@ -178,7 +193,8 @@ function squirrel (feedUrl, version) {
       checking = false
       downloaded = pendingVersion || name || 'new'
       log(`Update downloaded: ${downloaded}. It will be installed when WebTorrent restarts.`)
-      if (manual) askToRestart(downloaded)
+      if (playerOpen && !manual) askAfterPlayback = true
+      else askToRestart(downloaded)
     })
   }
   pendingVersion = version
@@ -207,7 +223,7 @@ function fail (message) {
 
 function askToRestart (version) {
   manual = false
-  dialog.showMessageBox(windows.main.win, {
+  dialog.showMessageBox(getDialogParent(), {
     type: 'info',
     title: 'Update ready',
     message: `WebTorrent ${version} is ready to install.`,
@@ -235,7 +251,7 @@ function restartAndInstall () {
 }
 
 function reportChannelOff () {
-  dialog.showMessageBox(windows.main.win, {
+  dialog.showMessageBox(getDialogParent(), {
     type: 'info',
     title: 'Check for Updates',
     message: 'Update checks are turned off.',
@@ -249,12 +265,18 @@ function reportChannelOff () {
 }
 
 function report (type, message, detail) {
-  if (!windows.main.win) return
-  dialog.showMessageBox(windows.main.win, {
+  dialog.showMessageBox(getDialogParent(), {
     type,
     title: 'Check for Updates',
     message,
     detail,
     buttons: ['OK']
   })
+}
+
+// The main window, unless it's hidden (eg. in the tray): then the dialog
+// shows on its own
+function getDialogParent () {
+  const win = windows.main.win
+  return win && !win.isDestroyed() && win.isVisible() ? win : undefined
 }
