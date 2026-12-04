@@ -7,9 +7,10 @@ module.exports = class UpdateController {
   }
 
   // Shows a modal saying that we have an update
-  updateAvailable (version, url) {
+  // manual: from Help > Check for Updates, so show it even if it was skipped
+  updateAvailable (version, url, manual) {
     const skipped = this.state.saved.skippedVersions
-    if (skipped && skipped.includes(version)) {
+    if (!manual && skipped && skipped.includes(version)) {
       console.log('new version skipped by user: v' + version)
       return
     }

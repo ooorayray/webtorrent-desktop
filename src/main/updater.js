@@ -5,12 +5,16 @@
 // Windows and macOS install updates with Electron's autoUpdater (Squirrel).
 // Otherwise, and for GitHub releases on macOS (which Squirrel.Mac can't read
 // directly), the user is told about the new version and given its page.
+//
+// Checks run at startup, quietly, and from Help > Check for Updates, which
+// reports what it found.
 
 module.exports = {
-  init
+  init,
+  checkNow
 }
 
-const { autoUpdater } = require('electron')
+const { app, autoUpdater, dialog, ipcMain, shell } = require('electron')
 const get = require('simple-get')
 const semver = require('semver')
 
@@ -19,24 +23,54 @@ const log = require('./log')
 const windows = require('./windows')
 const updateConfig = require('./update-config')
 
+let squirrelReady = false
+let checking = false
+let manual = false // The current check was asked for: report its outcome
+let downloaded = null // Version downloaded and waiting for a restart
+let pendingVersion = null // Version Squirrel is checking for, if known
+
 function init () {
+  check(false)
+}
+
+// Help > Check for Updates
+function checkNow () {
+  check(true)
+}
+
+function check (isManual) {
+  if (isManual) manual = true
+  if (downloaded) return isManual && askToRestart(downloaded)
+  if (checking) return
+
   // Squirrel only works in the installed app
-  if (!config.IS_PRODUCTION || config.IS_PORTABLE) return
+  if (!config.IS_PRODUCTION || config.IS_PORTABLE) {
+    if (isManual) {
+      report('info', 'Updates only work in the installed app.',
+        config.IS_PORTABLE ? 'This is the portable version.' : 'This is a development build.')
+    }
+    return
+  }
 
   let settings
   try {
     settings = updateConfig.load()
   } catch (err) {
-    return log.error(`Update error: Could not read ${updateConfig.getPath()}: ${err.message}`)
+    return fail(`Could not read ${updateConfig.getPath()}: ${err.message}`)
   }
 
   const { channel } = settings
   log(`Update channel: ${describe(channel)} (${updateConfig.getPath()})`)
 
-  if (channel.type === 'off') return
-  if (channel.type === 'invalid') {
-    return log.error(`Update error: Unknown update channel "${channel.value}" in ${updateConfig.getPath()}`)
+  if (channel.type === 'off') {
+    if (isManual) reportChannelOff()
+    return
   }
+  if (channel.type === 'invalid') {
+    return fail(`Unknown update channel "${channel.value}" in ${updateConfig.getPath()}`)
+  }
+
+  checking = true
   if (channel.type === 'github') return checkGitHub(channel.repo, settings.prerelease)
 
   const url = channel.type === 'webtorrent'
@@ -47,7 +81,7 @@ function init () {
     : channel.url
 
   if (process.platform === 'linux') checkUpdateServer(url)
-  else squirrel(url)
+  else squirrel(url, null)
 }
 
 function describe (channel) {
@@ -65,13 +99,13 @@ function checkGitHub (repo, prerelease) {
     headers: { 'user-agent': 'WebTorrent-Desktop', accept: 'application/vnd.github+json' },
     timeout: 30 * 1000
   }, (err, res, releases) => {
-    if (err) return log(`Update error: ${err.message}`)
+    if (err) return fail(err.message)
     if (res.statusCode !== 200 || !Array.isArray(releases)) {
-      return log(`Update error: ${apiUrl} returned ${res.statusCode}`)
+      return fail(`${apiUrl} returned ${res.statusCode}`)
     }
 
     const release = findNewestRelease(releases, prerelease)
-    if (!release) return log('No update available')
+    if (!release) return upToDate()
     log(`Update available: ${release.tag_name}`)
 
     const assets = (release.assets || []).map((a) => a.name)
@@ -79,13 +113,16 @@ function checkGitHub (repo, prerelease) {
         assets.some((name) => name.endsWith('.nupkg'))) {
       // Squirrel reads RELEASES from this folder, then downloads the .nupkg
       // it lists from the same place
-      return squirrel(`https://github.com/${repo}/releases/download/${encodeURIComponent(release.tag_name)}`)
+      const feed = `https://github.com/${repo}/releases/download/${encodeURIComponent(release.tag_name)}`
+      return squirrel(feed, release.version)
     }
     if (process.platform === 'win32') {
       log.error(`Update error: Release ${release.tag_name} of ${repo} has no RELEASES and .nupkg files, ` +
         'so it can\'t be installed automatically')
     }
-    windows.main.dispatch('updateAvailable', release.version, release.html_url)
+    checking = false
+    windows.main.dispatch('updateAvailable', release.version, release.html_url, manual)
+    manual = false
   })
 }
 
@@ -107,28 +144,117 @@ function findNewestRelease (releases, prerelease) {
 // update, 204 if not
 function checkUpdateServer (url) {
   get.concat(url, (err, res, data) => {
-    if (err) return log(`Update error: ${err.message}`)
-    if (res.statusCode === 204) return log('No update available')
-    if (res.statusCode !== 200) return log(`Update error: Unexpected status code: ${res.statusCode}`)
+    if (err) return fail(err.message)
+    if (res.statusCode === 204) return upToDate()
+    if (res.statusCode !== 200) return fail(`Unexpected status code: ${res.statusCode}`)
     try {
       data = JSON.parse(data)
     } catch (err) {
-      return log(`Update error: Invalid JSON response: ${err.message}`)
+      return fail(`Invalid JSON response: ${err.message}`)
     }
-    windows.main.dispatch('updateAvailable', data.version)
+    checking = false
+    windows.main.dispatch('updateAvailable', data.version, null, manual)
+    manual = false
   })
 }
 
 // Electron's autoUpdater: downloads the update, which is installed the next
-// time the app starts
-function squirrel (feedUrl) {
-  autoUpdater.on('error', (err) => log.error(`Update error: ${err.message}`))
-  autoUpdater.on('checking-for-update', () => log(`Checking for update: ${feedUrl}`))
-  autoUpdater.on('update-available', () => log('Update available, downloading'))
-  autoUpdater.on('update-not-available', () => log('No update available'))
-  autoUpdater.on('update-downloaded', (e, notes, name) =>
-    log(`Update downloaded: ${name || ''}. It will be installed when WebTorrent restarts.`))
-
+// time the app starts (or right away, from the "restart" dialog)
+function squirrel (feedUrl, version) {
+  if (!squirrelReady) {
+    squirrelReady = true
+    autoUpdater.on('error', (err) => fail(err.message))
+    autoUpdater.on('checking-for-update', () => log('Checking for update'))
+    autoUpdater.on('update-available', () => {
+      log('Update available, downloading')
+      if (manual) {
+        report('info', 'An update is available, and is downloading.',
+          'WebTorrent will offer to restart once it\'s downloaded. Otherwise it\'s installed the next time ' +
+          'WebTorrent starts.')
+      }
+    })
+    autoUpdater.on('update-not-available', () => upToDate())
+    autoUpdater.on('update-downloaded', (e, notes, name) => {
+      checking = false
+      downloaded = pendingVersion || name || 'new'
+      log(`Update downloaded: ${downloaded}. It will be installed when WebTorrent restarts.`)
+      if (manual) askToRestart(downloaded)
+    })
+  }
+  pendingVersion = version
+  log(`Checking for update: ${feedUrl}`)
   autoUpdater.setFeedURL({ url: feedUrl })
   autoUpdater.checkForUpdates()
+}
+
+function upToDate () {
+  checking = false
+  log('No update available')
+  if (manual) {
+    manual = false
+    report('info', 'WebTorrent is up to date.', `Version ${config.APP_VERSION} is the newest version.`)
+  }
+}
+
+function fail (message) {
+  checking = false
+  log.error(`Update error: ${message}`)
+  if (manual) {
+    manual = false
+    report('error', 'Could not check for updates.', message)
+  }
+}
+
+function askToRestart (version) {
+  manual = false
+  dialog.showMessageBox(windows.main.win, {
+    type: 'info',
+    title: 'Update ready',
+    message: `WebTorrent ${version} is ready to install.`,
+    detail: 'Restart now to install it, or it will be installed the next time WebTorrent starts.',
+    buttons: ['Restart Now', 'Later'],
+    defaultId: 0,
+    cancelId: 1
+  }).then(({ response }) => {
+    if (response === 0) restartAndInstall()
+  })
+}
+
+// Saves the app's state, then lets Squirrel restart into the new version
+function restartAndInstall () {
+  app.isQuitting = true // Closing the window really quits, and the usual quit doesn't run again
+  let done = false
+  const install = () => {
+    if (done) return
+    done = true
+    autoUpdater.quitAndInstall()
+  }
+  ipcMain.once('stateSaved', install)
+  windows.main.dispatch('stateSaveImmediate')
+  setTimeout(install, 4000)
+}
+
+function reportChannelOff () {
+  dialog.showMessageBox(windows.main.win, {
+    type: 'info',
+    title: 'Check for Updates',
+    message: 'Update checks are turned off.',
+    detail: `To turn them on, set "channel" in ${updateConfig.getPath()}.`,
+    buttons: ['OK', 'Open Settings File'],
+    defaultId: 0,
+    cancelId: 0
+  }).then(({ response }) => {
+    if (response === 1) shell.openPath(updateConfig.getPath())
+  })
+}
+
+function report (type, message, detail) {
+  if (!windows.main.win) return
+  dialog.showMessageBox(windows.main.win, {
+    type,
+    title: 'Check for Updates',
+    message,
+    detail,
+    buttons: ['OK']
+  })
 }

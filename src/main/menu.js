@@ -382,6 +382,10 @@ function getMenuTemplate () {
           }
         },
         {
+          label: 'Check for Updates...',
+          click: () => require('./updater').checkNow()
+        },
+        {
           label: 'Contribute on GitHub',
           click: () => {
             const shell = require('./shell')
