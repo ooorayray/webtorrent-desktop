@@ -328,6 +328,8 @@ const dispatchHandlers = {
   expandMiniPlayer: () => controllers.playback().expandMiniPlayer(),
   stopPlayback: () => controllers.playback().stopPlayback(),
   togglePictureInPicture: () => controllers.playback().togglePictureInPicture(),
+  exitCustomPip: (expand) => controllers.playback().exitCustomPip(expand),
+  pipKeydown: (e) => onPipKeydown(e),
   mediaPaused: () => controllers.playback().mediaPaused(),
 
   // Subtitles
@@ -644,6 +646,22 @@ function onKeydown (e) {
   }
 
   update()
+}
+
+// A key pressed in the custom picture-in-picture window: the player's usual
+// keys, except Esc (or f) goes back to the app, and i to the mini player
+function onPipKeydown (e) {
+  if (editableHtmlTags.has(e.target.tagName.toLowerCase())) return
+  const noModifiers = !e.ctrlKey && !e.metaKey && !e.altKey
+  if (noModifiers && (e.key === 'Escape' || e.key === 'f')) {
+    e.preventDefault()
+    return controllers.playback().exitCustomPip(true)
+  }
+  if (noModifiers && e.key === 'i') {
+    e.preventDefault()
+    return controllers.playback().exitCustomPip(false)
+  }
+  onKeydown(e)
 }
 
 // Focuses the torrent list search box. Returns false when it isn't shown,

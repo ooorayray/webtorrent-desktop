@@ -1,6 +1,7 @@
 /* globals MediaMetadata */
 
 const React = require('react')
+const ReactDOM = require('react-dom')
 const BitField = require('bitfield').default
 const prettyBytes = require('prettier-bytes')
 
@@ -11,6 +12,7 @@ const config = require('../../config')
 const { calculateEta } = require('../lib/time')
 const PreviewFrames = require('../lib/preview-frames')
 const Bookmarks = require('../lib/bookmarks')
+const PipWindow = require('../lib/pip-window')
 
 // Shows a streaming video player. Standard features + Chromecast + Airplay
 module.exports = class Player extends React.Component {
@@ -20,6 +22,25 @@ module.exports = class Player extends React.Component {
     const state = this.props.state
     const showVideo = state.playing.location === 'local'
     const showControls = state.playing.location !== 'external'
+
+    // Custom picture-in-picture: the full player, in its own small window
+    // (see pip-window.js). Rendered into that window's document.
+    const pipRoot = state.playing.customPip && PipWindow.getRoot()
+    if (pipRoot) {
+      return ReactDOM.createPortal(
+        <div
+          className={'player pip-player is-' + state.playing.type +
+            (state.playing.isPaused ? ' is-paused' : '')}
+          onWheel={handleVolumeWheel}
+          onMouseMove={dispatcher('mediaMouseMoved')}
+        >
+          {showVideo ? renderMedia(state) : null}
+          {renderPipTopBar(state)}
+          {showControls ? renderPlayerControls(state) : null}
+        </div>,
+        pipRoot
+      )
+    }
 
     // Mini player: same root and media element as the full player (so React
     // keeps the <video> playing), just smaller and with simpler controls
@@ -50,7 +71,7 @@ module.exports = class Player extends React.Component {
 
   onComponentWillUnmount () {
     // Unload the media element so that Chromium stops trying to fetch data
-    const tag = document.querySelector('audio,video')
+    const tag = PipWindow.getDocument().querySelector('audio,video')
     if (!tag) return
     tag.pause()
     tag.src = ''
@@ -75,7 +96,7 @@ function renderMedia (state) {
   const transcode = state.playing.transcode
   const offset = transcode ? transcode.offset : 0
 
-  const mediaElement = document.querySelector(state.playing.type)
+  const mediaElement = PipWindow.getDocument().querySelector(state.playing.type)
   if (mediaElement !== null) {
     if (navigator.mediaSession.metadata === null && mediaElement.played.length !== 0) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -762,10 +783,12 @@ function renderPlayerControls (state) {
     elements.push(
       <i
         key='pip'
-        className={'icon pip float-right' + (state.playing.isPip ? ' active' : '')}
+        className={'icon pip float-right' + (state.playing.isPip || state.playing.customPip ? ' active' : '')}
         onClick={dispatcher('togglePictureInPicture')}
         role='button'
-        title={state.playing.isPip ? 'Exit picture-in-picture (Shift+P)' : 'Picture-in-picture (Shift+P)'}
+        title={state.playing.isPip || state.playing.customPip
+          ? 'Exit picture-in-picture (Shift+P)'
+          : 'Picture-in-picture (Shift+P)'}
         aria-label='Picture-in-picture'
       >
         open_in_new
@@ -963,7 +986,7 @@ function renderPlayerControls (state) {
   function handleScrub (e) {
     if (!e.clientX) return
     dispatch('mediaMouseMoved')
-    const windowWidth = document.querySelector('body').clientWidth
+    const windowWidth = PipWindow.getDocument().body.clientWidth
     const fraction = e.clientX / windowWidth
     const position = fraction * state.playing.duration /* seconds */
     dispatch('skipTo', position)
@@ -1006,6 +1029,35 @@ function renderPlayerControls (state) {
       {renderCastOptions(state)}
       {renderSubtitleOptions(state)}
       {renderAudioTrackOptions(state)}
+    </div>
+  )
+}
+
+// Custom picture-in-picture: a bar along the top, on hover
+function renderPipTopBar (state) {
+  const fileSummary = state.getPlayingFileSummary()
+  const name = (fileSummary && fileSummary.name) || state.playing.fileName || ''
+  return (
+    <div key='pip-top' className='pip-top'>
+      <span className='pip-title ellipsis' title={name}>{name}</span>
+      <i
+        className='icon pip-back'
+        title='Back to WebTorrent (Esc)'
+        role='button'
+        aria-label='Back to WebTorrent'
+        onClick={dispatcher('exitCustomPip', true)}
+      >
+        open_in_browser
+      </i>
+      <i
+        className='icon pip-close'
+        title='Close'
+        role='button'
+        aria-label='Close player'
+        onClick={dispatcher('stopPlayback')}
+      >
+        close
+      </i>
     </div>
   )
 }
@@ -1119,7 +1171,7 @@ function renderPreview (state) {
   const { previewXCoord = null } = state.playing
 
   // Calculate time from x-coord as fraction of track width
-  const windowWidth = document.querySelector('body').clientWidth
+  const windowWidth = PipWindow.getDocument().body.clientWidth
   const fraction = previewXCoord / windowWidth
   const time = fraction * state.playing.duration /* seconds */
 
@@ -1129,7 +1181,7 @@ function renderPreview (state) {
   const thumbnails = !state.playing.transcode
 
   // The hidden <video> decodes frames; the canvas shows cached thumbnails
-  const previewEl = thumbnails && document.querySelector('video#preview')
+  const previewEl = thumbnails && PipWindow.getDocument().querySelector('video#preview')
   if (previewEl !== null && previewXCoord !== null) {
     PreviewFrames.show(previewEl, time)
 

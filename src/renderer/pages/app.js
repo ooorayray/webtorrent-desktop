@@ -67,7 +67,7 @@ class App extends React.Component {
     if (state.window.isFullScreen) cls.push('is-fullscreen')
     if (state.window.isFocused) cls.push('is-focused')
     if (hideControls) cls.push('hide-video-controls')
-    if (state.playing.mini) cls.push('has-mini-player')
+    if (state.playing.mini && !state.playing.customPip) cls.push('has-mini-player')
 
     if (!darkMuiTheme) {
       darkMuiTheme = getMuiTheme(darkBaseTheme)

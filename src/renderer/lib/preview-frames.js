@@ -144,7 +144,7 @@ function scheduleDraw () {
 
 // Draws the wanted slot's frame, or the nearest cached one while it decodes
 function draw () {
-  const target = document.querySelector('canvas#preview-canvas')
+  const target = require('./pip-window').getDocument().querySelector('canvas#preview-canvas')
   if (!target || s.want === null) return
 
   let bucket = s.want

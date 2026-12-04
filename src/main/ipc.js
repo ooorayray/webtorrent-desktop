@@ -179,6 +179,7 @@ function init () {
   const main = windows.main
 
   ipcMain.on('setAspectRatio', (e, ...args) => main.setAspectRatio(...args))
+  ipcMain.on('setPipAspectRatio', (e, ...args) => main.setPipAspectRatio(...args))
   ipcMain.on('setBounds', (e, ...args) => main.setBounds(...args))
   ipcMain.on('setProgress', (e, ...args) => main.setProgress(...args))
   ipcMain.on('setTitle', (e, ...args) => main.setTitle(...args))

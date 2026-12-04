@@ -116,6 +116,27 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'miniPlayer', isChecked)
   }
 
+  pipModeSelector () {
+    const radioStyle = { display: 'inline-block', width: 'auto', marginRight: 24 }
+    return (
+      <Preference>
+        <p>
+          Picture-in-picture (Shift+P): WebTorrent's own window, with all the player's controls
+          (volume, seeking with previews, bookmarks...), or Chromium's built-in one, with basic controls.
+        </p>
+        <RadioButtonGroup
+          name='pipMode'
+          className='control pip-mode'
+          valueSelected={this.props.state.saved.prefs.pipMode === 'native' ? 'native' : 'custom'}
+          onChange={(e, value) => dispatch('updatePreferences', 'pipMode', value)}
+        >
+          <RadioButton value='custom' label='Full controls' style={radioStyle} />
+          <RadioButton value='native' label='Built-in' style={radioStyle} />
+        </RadioButtonGroup>
+      </Preference>
+    )
+  }
+
   keepWindowSizeCheckbox () {
     return (
       <Preference>
@@ -457,6 +478,7 @@ class PreferencesPage extends React.Component {
           {this.highestPlaybackPriorityCheckbox()}
           {this.miniPlayerCheckbox()}
           {this.keepWindowSizeCheckbox()}
+          {this.pipModeSelector()}
         </PreferencesSection>
         <PreferencesSection title='Default torrent app'>
           {this.setDefaultAppButton()}

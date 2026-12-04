@@ -5,13 +5,15 @@ const main = module.exports = {
   send,
   setAspectRatio,
   setBounds,
+  setPipAspectRatio,
   setProgress,
   setTitle,
   show,
   toggleAlwaysOnTop,
   toggleDevTools,
   toggleFullScreen,
-  win: null
+  win: null,
+  pipWin: null
 }
 
 const { app, BrowserWindow, screen } = require('electron')
@@ -64,6 +66,37 @@ function init (state, options) {
 
   win.webContents.on('dom-ready', () => {
     menu.onToggleFullScreen(main.win.isFullScreen())
+  })
+
+  // The custom picture-in-picture window (see renderer/lib/pip-window.js):
+  // frameless and always on top. Other windows open as before.
+  win.webContents.setWindowOpenHandler(({ frameName }) => {
+    if (frameName !== 'webtorrent-pip') return { action: 'allow' }
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        frame: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        resizable: true,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        minWidth: 200,
+        minHeight: 112,
+        backgroundColor: '#000000',
+        title: config.APP_WINDOW_TITLE,
+        webPreferences: { backgroundThrottling: false }
+      }
+    }
+  })
+  win.webContents.on('did-create-window', (child, { frameName }) => {
+    if (frameName !== 'webtorrent-pip') return
+    main.pipWin = child
+    child.setAlwaysOnTop(true, 'floating')
+    child.on('closed', () => {
+      if (main.pipWin === child) main.pipWin = null
+    })
   })
 
   win.webContents.on('will-navigate', (e) => {
@@ -284,4 +317,9 @@ function getIconPath () {
   return process.platform === 'win32'
     ? config.APP_ICON + '.ico'
     : config.APP_ICON + '.png'
+}
+
+// Keeps the picture-in-picture window the video's shape while resizing
+function setPipAspectRatio (aspectRatio) {
+  if (main.pipWin && !main.pipWin.isDestroyed()) main.pipWin.setAspectRatio(aspectRatio)
 }

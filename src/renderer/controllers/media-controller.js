@@ -5,6 +5,7 @@ const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
 const TorrentSummary = require('../lib/torrent-summary')
 const { dispatch } = require('../lib/dispatcher')
+const PipWindow = require('../lib/pip-window')
 
 // Controls local play back: the <video>/<audio> tag and VLC
 // Does not control remote casting (Chromecast etc)
@@ -147,7 +148,7 @@ module.exports = class MediaController {
         seek,
         audioIndex: playing.audioTracks.selectedIndex,
         getTime: () => {
-          const media = document.querySelector('.player .letterbox video, .player .letterbox audio')
+          const media = PipWindow.getDocument().querySelector('.player .letterbox video, .player .letterbox audio')
           return media ? media.currentTime : 0
         },
         onError: (message) => {

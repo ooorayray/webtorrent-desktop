@@ -1968,3 +1968,78 @@ video::-webkit-media-text-track-container {
 .control * {
   cursor: default !important;
 }
+
+/*
+ * CUSTOM PICTURE-IN-PICTURE WINDOW (see renderer/lib/pip-window.js)
+ */
+
+body.pip-window {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+body.pip-window .app {
+  animation: none;
+  background: #000;
+}
+
+body.pip-window #pip-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Controls and the top bar show on hover, or while paused */
+.pip-player .controls,
+.pip-player .pip-top {
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+body.pip-window:hover .pip-player .controls,
+body.pip-window:hover .pip-player .pip-top,
+.pip-player.is-paused .controls,
+.pip-player.is-paused .pip-top {
+  opacity: 1;
+}
+
+/* Not useful in a small window */
+.pip-player .controls .fullscreen,
+.pip-player .controls .mini-player,
+.pip-player .controls .device {
+  display: none;
+}
+
+.pip-player .pip-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 10px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent);
+  z-index: 3;
+}
+
+.pip-player .pip-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+
+.pip-player .pip-top .icon {
+  font-size: 20px;
+  padding: 2px;
+  border-radius: 50%;
+  opacity: 0.85;
+}
+
+.pip-player .pip-top .icon:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.15);
+}

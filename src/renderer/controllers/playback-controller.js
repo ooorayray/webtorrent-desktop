@@ -13,6 +13,7 @@ const Bookmarks = require('../lib/bookmarks')
 const State = require('../lib/state')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
+const PipWindow = require('../lib/pip-window')
 
 // Controls playback of torrents and files within torrents
 // both local (<video>,<audio>,external player) and remote (cast)
@@ -117,7 +118,7 @@ module.exports = class PlaybackController {
 
     // force rerendering if window is hidden,
     // in order to bypass `raf` and play/pause media immediately
-    const mediaTag = document.querySelector('video,audio')
+    const mediaTag = PipWindow.getDocument().querySelector('video,audio')
     if (!state.window.isVisible && mediaTag) {
       if (state.playing.isPaused) mediaTag.play()
       else mediaTag.pause()
@@ -491,7 +492,8 @@ module.exports = class PlaybackController {
   // Keeps playing in the mini player when possible, otherwise stops playback.
   leavePlayer () {
     const state = this.state
-    const canMini = state.saved.prefs.miniPlayer !== false &&
+    // (The custom picture-in-picture window is the mini player, moved out)
+    const canMini = (state.saved.prefs.miniPlayer !== false || state.playing.customPip) &&
       !state.playing.closeOnLeave &&
       state.playing.location === 'local' && // Not casting, VLC, or an error
       state.playing.infoHash != null
@@ -566,8 +568,71 @@ module.exports = class PlaybackController {
     state.location.clearForward('player')
   }
 
-  // Native picture-in-picture: a floating, always-on-top video window
+  // Picture-in-picture: a floating, always-on-top video window. Custom (our
+  // own window, with all the player's controls) or native (Chromium's, with
+  // basic controls), as set in Preferences.
   togglePictureInPicture () {
+    const state = this.state
+    if (state.playing.customPip) return this.exitCustomPip(state.playing.pipFromPlayer)
+    if (!document.pictureInPictureElement && state.saved.prefs.pipMode !== 'native') {
+      return this.enterCustomPip()
+    }
+    this.toggleNativePictureInPicture()
+  }
+
+  // The player moves into its own small window; the main window goes back to
+  // the list (the player is then the mini player, in that window)
+  enterCustomPip () {
+    const state = this.state
+    if (state.playing.type !== 'video' || state.playing.location !== 'local') return
+    if (!this.isPlayerActive()) return
+
+    const video = getMainVideo()
+    const time = getMediaTime(state)
+    const aspectRatio = video && video.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9
+    try {
+      PipWindow.open({
+        aspectRatio,
+        onKeydown: (e) => dispatch('pipKeydown', e),
+        onClosed: () => this.exitCustomPip(false, true),
+        onDoubleClick: () => this.exitCustomPip(true)
+      })
+    } catch (err) {
+      return dispatch('error', err.message)
+    }
+    state.playing.customPip = true
+    state.playing.pipFromPlayer = state.location.url() === 'player'
+    state.playing.previewXCoord = null
+    // The <video> is created anew in the other window: carry on from here
+    this.reloadMediaAt(time)
+    if (state.location.url() === 'player') dispatch('backToList')
+    else this.update()
+  }
+
+  // Back from the custom picture-in-picture window: to the player screen
+  // (expand), or the mini player
+  exitCustomPip (expand, alreadyClosed) {
+    const state = this.state
+    if (!state.playing.customPip) return
+    const time = getMediaTime(state) // Before the window (and its <video>) goes
+    state.playing.customPip = false
+    if (!alreadyClosed) PipWindow.close()
+    this.reloadMediaAt(time)
+    if (expand) {
+      ipcRenderer.send('show')
+      this.expandMiniPlayer()
+    }
+    this.update()
+  }
+
+  // A new <video> tag (eg. in another window): start it where the old one was
+  reloadMediaAt (time) {
+    if (!Number.isFinite(time)) return
+    if (this.state.playing.transcode) dispatch('seekTranscode', time)
+    else this.state.playing.jumpToTime = time
+  }
+
+  toggleNativePictureInPicture () {
     const state = this.state
     if (document.pictureInPictureElement) {
       document.exitPictureInPicture().catch((err) => console.error(err))
@@ -622,6 +687,7 @@ module.exports = class PlaybackController {
     if (document.pictureInPictureElement) {
       document.exitPictureInPicture().catch(() => {})
     }
+    PipWindow.close()
 
     // Quit any external players, like Chromecast/Airplay/etc or VLC
     const state = this.state
@@ -669,7 +735,7 @@ module.exports = class PlaybackController {
 
 // The main <video> element (not the hidden one used for scrubber thumbnails)
 function getMainVideo () {
-  return document.querySelector('.player .letterbox video')
+  return PipWindow.getDocument().querySelector('.player .letterbox video')
 }
 
 // Where the playing file is, in seconds: the <video> tag's clock, plus where
@@ -686,7 +752,7 @@ function getMediaTime (state) {
 
 // The main <video> or <audio> element
 function getMainMedia () {
-  return document.querySelector('.player .letterbox video, .player .letterbox audio')
+  return PipWindow.getDocument().querySelector('.player .letterbox video, .player .letterbox audio')
 }
 
 // Checks whether we are connected and already casting
