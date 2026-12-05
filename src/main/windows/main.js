@@ -6,6 +6,8 @@ const main = module.exports = {
   setAspectRatio,
   setBounds,
   setPipAspectRatio,
+  pipDragStart,
+  pipDragMove,
   setProgress,
   setTitle,
   show,
@@ -327,4 +329,18 @@ function getIconPath () {
 // Keeps the picture-in-picture window the video's shape while resizing
 function setPipAspectRatio (aspectRatio) {
   if (main.pipWin && !main.pipWin.isDestroyed()) main.pipWin.setAspectRatio(aspectRatio)
+}
+
+// Dragging the picture-in-picture window (see renderer/lib/pip-window.js):
+// moves it by how far the mouse went since the drag started. Only the
+// position changes, never the size.
+let pipDragOrigin = null
+function pipDragStart () {
+  if (main.pipWin && !main.pipWin.isDestroyed()) pipDragOrigin = main.pipWin.getPosition()
+}
+
+function pipDragMove (dx, dy) {
+  if (!pipDragOrigin || !main.pipWin || main.pipWin.isDestroyed()) return
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
+  main.pipWin.setPosition(Math.round(pipDragOrigin[0] + dx), Math.round(pipDragOrigin[1] + dy))
 }

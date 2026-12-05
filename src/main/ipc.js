@@ -184,6 +184,8 @@ function init () {
   ipcMain.handle('clipboardReadText', () => clipboard.readText())
   ipcMain.on('clipboardWriteText', (e, text) => clipboard.writeText(String(text)))
   ipcMain.on('setPipAspectRatio', (e, ...args) => main.setPipAspectRatio(...args))
+  ipcMain.on('pipDragStart', () => main.pipDragStart())
+  ipcMain.on('pipDragMove', (e, dx, dy) => main.pipDragMove(dx, dy))
   ipcMain.on('setBounds', (e, ...args) => main.setBounds(...args))
   ipcMain.on('setProgress', (e, ...args) => main.setProgress(...args))
   ipcMain.on('setTitle', (e, ...args) => main.setTitle(...args))

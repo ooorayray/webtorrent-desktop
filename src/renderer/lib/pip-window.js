@@ -86,6 +86,9 @@ function close () {
 
 // Like native picture-in-picture: drag the video to move the window. A
 // press that doesn't move is still a click (play/pause).
+// The main process moves it (setPosition): window.moveTo() also sets the
+// size, counting the frameless window's invisible resize borders, so each
+// move made it bigger (Electron 45).
 function setUpDragging (win, onDoubleClick) {
   const doc = win.document
   let drag = null
@@ -93,16 +96,21 @@ function setUpDragging (win, onDoubleClick) {
 
   doc.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || !e.target.closest('.letterbox')) return
-    drag = { x: e.screenX, y: e.screenY, winX: win.screenX, winY: win.screenY }
+    drag = { x: e.screenX, y: e.screenY }
     dragged = false
+    ipcRenderer.send('pipDragStart')
   }, true)
   doc.addEventListener('mousemove', (e) => {
     if (!drag) return
+    if (!(e.buttons & 1)) { // Released outside the window
+      drag = null
+      return
+    }
     const dx = e.screenX - drag.x
     const dy = e.screenY - drag.y
     if (!dragged && Math.abs(dx) + Math.abs(dy) < DRAG_THRESHOLD) return
     dragged = true
-    win.moveTo(drag.winX + dx, drag.winY + dy)
+    ipcRenderer.send('pipDragMove', dx, dy)
   }, true)
   doc.addEventListener('mouseup', () => {
     drag = null
