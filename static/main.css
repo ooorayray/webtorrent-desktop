@@ -2130,3 +2130,39 @@ body.pip-window:hover .pip-player .pip-top,
   opacity: 1;
   background: rgba(255, 255, 255, 0.15);
 }
+
+/*
+ * PREFERENCES: TRANSFERS
+ */
+
+.transfer-field {
+  display: inline-flex;
+  align-items: baseline;
+  margin-right: 24px;
+}
+
+.transfer-field .unit {
+  margin-left: 6px;
+  color: #bbb;
+}
+
+.transfer-field.disabled .unit {
+  opacity: 0.4;
+}
+
+.stop-seeding-limits {
+  display: flex;
+  align-items: baseline;
+  margin-left: 40px;
+}
+
+.stop-seeding-limits .or {
+  margin-right: 24px;
+  color: #999;
+}
+
+.torrent-details .upload-stats {
+  padding: 4px 0 6px 0;
+  font-size: 12px;
+  color: #aaa;
+}

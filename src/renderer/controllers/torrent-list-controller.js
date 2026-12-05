@@ -2,6 +2,7 @@ const fs = require('fs')
 const path = require('path')
 const { ipcRenderer } = require('electron')
 const Clipboard = require('../lib/clipboard')
+const SeedingLimits = require('../lib/seeding-limits')
 const remote = require('@electron/remote')
 
 const { dispatch } = require('../lib/dispatcher')
@@ -158,6 +159,28 @@ module.exports = class TorrentListController {
     ipcRenderer.send('wt-set-global-trackers', globalTrackers)
   }
 
+  // Preferences > Transfers: download and upload speed limits
+  applySpeedLimits () {
+    ipcRenderer.send('wt-set-speed-limits', SeedingLimits.getSpeedLimits(this.state.saved.prefs))
+  }
+
+  // Preferences > Transfers: stops seeding the torrents that reached the limit
+  enforceSeedingLimits () {
+    this.state.saved.torrents
+      .filter((torrentSummary) => SeedingLimits.shouldStopSeeding(this.state, torrentSummary))
+      .forEach((torrentSummary) => this.stopSeeding(torrentSummary.infoHash))
+  }
+
+  // A finished torrent reached its seeding limit: stop it (it shows as "Not
+  // seeding", and can be turned back on)
+  stopSeeding (infoHash) {
+    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+    if (!torrentSummary || torrentSummary.status !== 'seeding') return
+    console.log('Seeding limit reached, stopping: %s', torrentSummary.name)
+    this.pauseTorrent(torrentSummary, false)
+    dispatch('stateSave')
+  }
+
   // TODO: use torrentKey, not infoHash
   toggleTorrent (infoHash) {
     const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
@@ -169,12 +192,16 @@ module.exports = class TorrentListController {
     }
 
     if (torrentSummary.status === 'paused') {
+      // Turned back on after it finished: the user wants it seeding, so the
+      // seeding limits (Preferences > Transfers) leave it alone
+      if (torrentSummary.done) torrentSummary.keepSeeding = true
       torrentSummary.status = 'new'
       this.startTorrentingSummary(torrentSummary.torrentKey)
       sound.play('ENABLE')
       return
     }
 
+    delete torrentSummary.keepSeeding
     this.pauseTorrent(torrentSummary, true)
   }
 
@@ -258,6 +285,7 @@ module.exports = class TorrentListController {
       if (torrentSummary.status === 'downloading' ||
           torrentSummary.status === 'seeding') {
         torrentSummary.status = 'paused'
+        delete torrentSummary.keepSeeding
         ipcRenderer.send('wt-stop-torrenting', torrentSummary.infoHash)
       }
     })
@@ -267,6 +295,7 @@ module.exports = class TorrentListController {
   resumeAllTorrents () {
     this.state.saved.torrents.forEach((torrentSummary) => {
       if (torrentSummary.status === 'paused') {
+        if (torrentSummary.done) torrentSummary.keepSeeding = true // See toggleTorrent
         torrentSummary.status = 'downloading'
         this.startTorrentingSummary(torrentSummary.torrentKey)
       }
@@ -300,7 +329,12 @@ module.exports = class TorrentListController {
     console.log('Playback Priority: resuming paused torrents')
     if (!this.state.saved.torrentsToResume || !this.state.saved.torrentsToResume.length) return
     this.state.saved.torrentsToResume.forEach((infoHash) => {
-      this.toggleTorrent(infoHash)
+      // Started again as they were, not like a click on their toggle (which
+      // would also exempt them from the seeding limits: see toggleTorrent)
+      const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
+      if (!torrentSummary || torrentSummary.status !== 'paused') return
+      torrentSummary.status = 'new'
+      this.startTorrentingSummary(torrentSummary.torrentKey)
     })
 
     // reset paused torrents

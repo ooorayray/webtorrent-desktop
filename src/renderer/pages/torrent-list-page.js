@@ -13,6 +13,7 @@ const Bookmarks = require('../lib/bookmarks')
 const Tags = require('../lib/tags')
 const TagPicker = require('../components/tag-picker')
 const TagChip = require('../components/tag-chip')
+const SeedingLimits = require('../lib/seeding-limits')
 
 module.exports = class TorrentList extends React.Component {
   render () {
@@ -488,6 +489,7 @@ module.exports = class TorrentList extends React.Component {
 
     return (
       <div key='details' className='torrent-details'>
+        {renderUploadStats(this.props.state, torrentSummary)}
         {filesElement}
       </div>
     )
@@ -726,6 +728,22 @@ function renderBookmarks (torrentSummary) {
       })}
     </div>
   )
+}
+
+// Uploaded so far, and when it stops seeding (Preferences > Transfers)
+function renderUploadStats (state, torrentSummary) {
+  const uploaded = torrentSummary.uploadedTotal || 0
+  const length = (torrentSummary.progress && torrentSummary.progress.length) || getTotalLength(torrentSummary)
+  if (!uploaded && !torrentSummary.done) return null
+  const parts = ['Uploaded ' + prettyBytes(uploaded) + (length ? ` (${Math.round(100 * uploaded / length)}% of its size)` : '')]
+  const prefs = state.saved.prefs
+  if (torrentSummary.keepSeeding && prefs.stopSeeding && prefs.stopSeeding !== 'never') {
+    parts.push('keeps seeding: turned on by you')
+  } else if (prefs.stopSeeding === 'afterUpload') {
+    const limit = SeedingLimits.getUploadLimitBytes(prefs, length)
+    if (limit !== null) parts.push('stops seeding at ' + prettyBytes(limit))
+  }
+  return <div key='upload-stats' className='upload-stats'>{parts.join(' · ')}</div>
 }
 
 // 75.3 -> "1:15", 3725 -> "1:02:05"

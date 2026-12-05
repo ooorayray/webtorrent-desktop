@@ -374,6 +374,71 @@ class PreferencesPage extends React.Component {
     )
   }
 
+  // Preferences > Transfers: a number of KB/s, GB or percent ('' = none)
+  numberField (property, { label, unit, disabled, width = 90, step = 'any' }) {
+    const value = this.props.state.saved.prefs[property]
+    return (
+      <span className={'transfer-field' + (disabled ? ' disabled' : '')}>
+        <TextField
+          id={'pref-' + property}
+          className='control'
+          type='number'
+          min={0}
+          step={step}
+          style={{ width }}
+          disabled={!!disabled}
+          floatingLabelText={label}
+          value={value == null ? '' : value}
+          onChange={(e, text) => {
+            const n = Number(text)
+            dispatch('updatePreferences', property, text === '' || !Number.isFinite(n) || n <= 0 ? null : n)
+          }}
+        />
+        {unit ? <span className='unit'>{unit}</span> : null}
+      </span>
+    )
+  }
+
+  speedLimitFields () {
+    return (
+      <Preference>
+        <p>Speed limits, for all torrents together. Leave empty (or 0) for no limit.</p>
+        {this.numberField('downloadLimitKB', { label: 'Download', unit: 'KB/s', step: 1 })}
+        {this.numberField('uploadLimitKB', { label: 'Upload', unit: 'KB/s', step: 1 })}
+      </Preference>
+    )
+  }
+
+  stopSeedingSelector () {
+    const prefs = this.props.state.saved.prefs
+    const mode = prefs.stopSeeding || 'never'
+    const radioStyle = { marginBottom: 6 }
+    return (
+      <Preference>
+        <p>Stop seeding a torrent once it's downloaded:</p>
+        <RadioButtonGroup
+          name='stopSeeding'
+          className='control stop-seeding'
+          valueSelected={mode}
+          onChange={(e, value) => dispatch('updatePreferences', 'stopSeeding', value)}
+        >
+          <RadioButton value='never' label='Never (keep seeding)' style={radioStyle} />
+          <RadioButton value='whenDone' label='As soon as the download completes' style={radioStyle} />
+          <RadioButton value='afterUpload' label='After uploading...' style={radioStyle} />
+        </RadioButtonGroup>
+        <div className='stop-seeding-limits'>
+          {this.numberField('stopSeedingRatio', { label: 'Percent', unit: '% of its size', disabled: mode !== 'afterUpload' })}
+          <span className='or'>or</span>
+          {this.numberField('stopSeedingSizeGB', { label: 'Amount', unit: 'GB', disabled: mode !== 'afterUpload' })}
+        </div>
+        <p>
+          With both, whichever comes first (eg. 200% means twice the torrent's size). A torrent
+          you turn back on yourself after it stopped keeps seeding.
+        </p>
+      </Preference>
+    )
+  }
+
   recentTagsCountField () {
     const count = this.props.state.saved.prefs.recentTagsCount
     return (
@@ -488,6 +553,10 @@ class PreferencesPage extends React.Component {
           {this.soundNotificationsCheckbox()}
           {this.confirmRemoveTorrentCheckbox()}
           {this.torrentBackgroundSelector()}
+        </PreferencesSection>
+        <PreferencesSection title='Transfers'>
+          {this.speedLimitFields()}
+          {this.stopSeedingSelector()}
         </PreferencesSection>
         <PreferencesSection title='Tags'>
           {this.recentTagsCountField()}

@@ -34,5 +34,9 @@ module.exports = class PrefsController {
     this.state.saved.prefs[property] = value
     dispatch('stateSaveImmediate')
     dispatch('checkDownloadPath')
+
+    // Preferences > Transfers
+    if (property === 'downloadLimitKB' || property === 'uploadLimitKB') dispatch('applySpeedLimits')
+    if (property.startsWith('stopSeeding')) dispatch('enforceSeedingLimits')
   }
 }

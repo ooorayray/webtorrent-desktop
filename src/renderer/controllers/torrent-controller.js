@@ -4,10 +4,12 @@ const { ipcRenderer } = require('electron')
 const TorrentSummary = require('../lib/torrent-summary')
 const sound = require('../lib/sound')
 const { dispatch } = require('../lib/dispatcher')
+const SeedingLimits = require('../lib/seeding-limits')
 
 module.exports = class TorrentController {
   constructor (state) {
     this.state = state
+    this.lastUploaded = {} // torrentKey -> WebTorrent's uploaded count at the last progress update
   }
 
   torrentParsed (torrentKey, infoHash, magnetURI) {
@@ -96,6 +98,11 @@ module.exports = class TorrentController {
     torrentSummary.done = true
     dispatch('stateSave')
 
+    // Preferences > Transfers: stop seeding when the download completes
+    if (SeedingLimits.shouldStopSeeding(this.state, torrentSummary)) {
+      dispatch('stopSeeding', torrentSummary.infoHash)
+    }
+
     // Tag the files that finished downloading since the torrent was tagged
     dispatch('syncAllFileTags', torrentSummary.infoHash)
 
@@ -130,6 +137,21 @@ module.exports = class TorrentController {
         return
       }
       torrentSummary.progress = p
+
+      // Total uploaded, across runs of the app: WebTorrent's count starts over
+      // whenever the torrent starts
+      const last = this.lastUploaded[p.torrentKey]
+      const delta = last === undefined || p.uploaded < last ? p.uploaded : p.uploaded - last
+      this.lastUploaded[p.torrentKey] = p.uploaded
+      if (delta > 0) {
+        torrentSummary.uploadedTotal = (torrentSummary.uploadedTotal || 0) + delta
+        dispatch('stateSave') // Rate-limited
+      }
+
+      // Preferences > Transfers: stop seeding after uploading enough
+      if (SeedingLimits.shouldStopSeeding(this.state, torrentSummary)) {
+        dispatch('stopSeeding', torrentSummary.infoHash)
+      }
 
       // Remember whether the torrent is finished, so the list can show and
       // sort by it even when the torrent is paused after a restart

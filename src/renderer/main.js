@@ -130,6 +130,9 @@ function onState (err, _state) {
   // Give global trackers
   setGlobalTrackers()
 
+  // Preferences > Transfers: speed limits
+  controllers.torrentList().applySpeedLimits()
+
   // Restart everything we were torrenting last time the app ran
   resumeTorrents()
 
@@ -369,6 +372,9 @@ const dispatchHandlers = {
   updatePreferences: (key, value) => controllers.prefs().update(key, value),
   checkDownloadPath,
   updateGlobalTrackers: (trackers) => setGlobalTrackers(trackers),
+  applySpeedLimits: () => controllers.torrentList().applySpeedLimits(),
+  enforceSeedingLimits: () => controllers.torrentList().enforceSeedingLimits(),
+  stopSeeding: (infoHash) => controllers.torrentList().stopSeeding(infoHash),
   startFolderWatcher: () => controllers.folderWatcher().start(),
   stopFolderWatcher: () => controllers.folderWatcher().stop(),
 

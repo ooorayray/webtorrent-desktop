@@ -157,6 +157,11 @@ function setupStateSaved () {
       volume: 1, /* last player volume, in [0, 1] */
       confirmRemoveTorrent: true, /* ask before removing a torrent from the list */
       ffmpegPath: null, /* FFmpeg, for formats WebTorrent can't play. null: find or download it */
+      stopSeeding: 'never', /* stop seeding finished torrents: 'never', 'whenDone' or 'afterUpload' (see seeding-limits.js) */
+      stopSeedingRatio: null, /* 'afterUpload': percent of the torrent's size */
+      stopSeedingSizeGB: null, /* 'afterUpload': gigabytes */
+      downloadLimitKB: null, /* KB/s, null or 0 = unlimited */
+      uploadLimitKB: null, /* KB/s, null or 0 = unlimited */
       pipMode: 'custom', /* picture-in-picture: 'custom' (full controls) or 'native' (Chromium's) */
       torrentBackground: 'show', /* torrent list poster images: 'show', 'blur' or 'hide' */
       recentTagsCount: 5, /* how many recently used tags the tag picker shows */

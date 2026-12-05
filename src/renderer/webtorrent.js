@@ -61,6 +61,8 @@ function init () {
 
   ipcRenderer.on('wt-set-global-trackers', (e, globalTrackers) =>
     setGlobalTrackers(globalTrackers))
+  ipcRenderer.on('wt-set-speed-limits', (e, limits) =>
+    setSpeedLimits(limits))
   ipcRenderer.on('wt-start-torrenting', (e, torrentKey, torrentID, path, fileModtimes, selections) =>
     startTorrenting(torrentKey, torrentID, path, fileModtimes, selections))
   ipcRenderer.on('wt-stop-torrenting', (e, infoHash) =>
@@ -93,6 +95,13 @@ function init () {
 function listenToClientEvents () {
   client.on('warning', (err) => ipcRenderer.send('wt-warning', null, err.message))
   client.on('error', (err) => ipcRenderer.send('wt-error', null, err.message))
+}
+
+// Download and upload speed limits, for all torrents: bytes per second,
+// -1 for unlimited (see seeding-limits.js)
+function setSpeedLimits ({ download, upload }) {
+  client.throttleDownload(Number.isFinite(download) ? download : -1)
+  client.throttleUpload(Number.isFinite(upload) ? upload : -1)
 }
 
 // Sets the default trackers
@@ -276,6 +285,7 @@ function getTorrentProgress () {
       ready: torrent.ready,
       progress: torrent.progress,
       downloaded: torrent.downloaded,
+      uploaded: torrent.uploaded,
       downloadSpeed: torrent.downloadSpeed,
       uploadSpeed: torrent.uploadSpeed,
       numPeers: torrent.numPeers,
