@@ -78,7 +78,9 @@ function init (state, options) {
       overrideBrowserWindowOptions: {
         frame: false,
         alwaysOnTop: true,
-        skipTaskbar: true,
+        // In the taskbar (with the app's other windows) and Alt+Tab
+        skipTaskbar: false,
+        icon: getIconPath(),
         resizable: true,
         minimizable: false,
         maximizable: false,
@@ -100,8 +102,20 @@ function init (state, options) {
   win.webContents.on('did-create-window', (child, { frameName }) => {
     if (frameName !== 'webtorrent-pip') return
     main.pipWin = child
-    child.setAlwaysOnTop(true, 'floating')
+    // The highest level, above other always-on-top windows
+    child.setAlwaysOnTop(true, 'screen-saver')
+    // Another window that's also always on top (eg. a game in borderless
+    // full screen) goes above it when it's activated: raise it back, without
+    // taking focus. The PiP window usually isn't the one losing focus (the
+    // user clicks from the main window into the game), so this checks every
+    // second. (A game in exclusive full screen owns the display: nothing
+    // shows over it.)
+    const keepOnTop = setInterval(() => {
+      if (child.isDestroyed() || !child.isVisible() || child.isFocused()) return
+      child.moveTop()
+    }, 1000)
     child.on('closed', () => {
+      clearInterval(keepOnTop)
       if (main.pipWin === child) main.pipWin = null
     })
   })

@@ -27,6 +27,10 @@ module.exports = class Player extends React.Component {
     // (see pip-window.js). Rendered into that window's document.
     const pipRoot = state.playing.customPip && PipWindow.getRoot()
     if (pipRoot) {
+      // Its name in the taskbar and Alt+Tab
+      const pipTitle = state.playing.fileName || config.APP_WINDOW_TITLE
+      const pipDocument = PipWindow.getDocument()
+      if (pipDocument.title !== pipTitle) pipDocument.title = pipTitle
       return ReactDOM.createPortal(
         <div
           className={'player pip-player is-' + state.playing.type +
