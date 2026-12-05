@@ -14,6 +14,7 @@ const State = require('../lib/state')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
 const PipWindow = require('../lib/pip-window')
+const FileServer = require('../lib/file-server')
 
 // Controls playback of torrents and files within torrents
 // both local (<video>,<audio>,external player) and remote (cast)
@@ -364,23 +365,38 @@ module.exports = class PlaybackController {
     // update UI to show pending playback
     sound.play('PLAY')
 
-    this.startServer(torrentSummary)
+    this.startServer(torrentSummary, index)
     ipcRenderer.send('onPlayerOpen')
     this.updatePlayer(infoHash, index, true, cb, startTime)
   }
 
-  // Starts WebTorrent server for media streaming
-  startServer (torrentSummary) {
+  // Starts a server for the player to stream the torrent's files from.
+  // Playing doesn't change whether a torrent is running (seeding or
+  // downloading):
+  //   * Running: stream from it (WebTorrent's server).
+  //   * Paused, and the file is fully downloaded: play it from disk (see
+  //     file-server.js). The torrent stays paused.
+  //   * Paused, and the file isn't downloaded yet: it can only be played by
+  //     downloading it, so the torrent has to start.
+  startServer (torrentSummary, index) {
     const state = this.state
+    const isRunning = torrentSummary.status !== 'paused'
 
-    if (torrentSummary.status === 'paused') {
-      // Streaming needs the torrent to be running, but the user had it
-      // paused (eg. "Not seeding"). Remember that, so we can pause it again
-      // when the player closes instead of leaving it seeding.
-      torrentSummary.pausedBeforePlayback = true
+    if (!isRunning && FileServer.isComplete(torrentSummary, index)) {
+      ipcRenderer.once('wt-server-running', () => { state.playing.isReady = true })
+      FileServer.start(torrentSummary, (serverInfo) => {
+        if (state.playing.infoHash !== torrentSummary.infoHash) return FileServer.stop()
+        // Like WebTorrent's server: the player, FFmpeg, external players and
+        // casting all wait for this (see torrentServerRunning)
+        ipcRenderer.emit('wt-server-running', {}, serverInfo)
+        dispatch('update')
+      })
+      return
+    }
+
+    if (!isRunning) {
       dispatch('startTorrentingSummary', torrentSummary.torrentKey)
-      ipcRenderer.once('wt-ready-' + torrentSummary.infoHash,
-        () => onTorrentReady())
+      ipcRenderer.once('wt-ready-' + torrentSummary.infoHash, () => onTorrentReady())
     } else {
       onTorrentReady()
     }
@@ -404,6 +420,14 @@ module.exports = class PlaybackController {
     }
 
     torrentSummary.mostRecentFileIndex = index
+
+    // Playing from disk, but this file isn't downloaded yet: it can only come
+    // from the torrent (see startServer)
+    if (state.server && state.server.fromDisk && !FileServer.isComplete(torrentSummary, index)) {
+      FileServer.stop()
+      state.server = null
+      this.startServer(torrentSummary, index)
+    }
 
     // A loop is for one file only
     if (state.playing.fileIndex !== index || state.playing.infoHash !== infoHash) {
@@ -703,10 +727,6 @@ module.exports = class PlaybackController {
 
     if (!state.playing.isReady) telemetry.logPlayAttempt('abandoned') // user gave up waiting
 
-    // Respect the torrent's seeding toggle: if it was paused before we started
-    // streaming it, pause it again
-    const playedInfoHash = state.playing.infoHash
-
     // Stop FFmpeg, if it was converting
     Transcoder.stopAll()
 
@@ -720,8 +740,10 @@ module.exports = class PlaybackController {
     }
     restoreBounds(state)
 
-    // Tell the WebTorrent process to kill the torrent-to-HTTP server
+    // Stop the server the player streamed from (WebTorrent's, or the one
+    // serving files from disk)
     ipcRenderer.send('wt-stop-server')
+    FileServer.stop()
 
     ipcRenderer.send('onPlayerClose')
 
@@ -729,8 +751,6 @@ module.exports = class PlaybackController {
     if (this.state.saved.prefs.highestPlaybackPriority) {
       dispatch('resumePausedTorrents')
     }
-
-    if (playedInfoHash) dispatch('restoreTorrentAfterPlayback', playedInfoHash)
 
     this.update()
   }

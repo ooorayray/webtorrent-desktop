@@ -283,8 +283,6 @@ const dispatchHandlers = {
     controllers.torrentList().saveTorrentFileAs(torrentKey),
   prioritizeTorrent: (infoHash) => controllers.torrentList().prioritizeTorrent(infoHash),
   retryTorrent: (infoHash) => controllers.torrentList().retryTorrent(infoHash),
-  restoreTorrentAfterPlayback: (infoHash) =>
-    controllers.torrentList().restoreTorrentAfterPlayback(infoHash),
   toggleFavorite: (infoHash) => controllers.torrentList().toggleFavorite(infoHash),
   toggleCompactList: () => controllers.torrentList().toggleCompactList(),
   toggleShowFavoritesOnly: () => controllers.torrentList().toggleShowFavoritesOnly(),

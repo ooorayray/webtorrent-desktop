@@ -291,7 +291,7 @@ async function saveImmediate (state, cb) {
           continue // Don't save error states
         }
         if (key === 'pausedBeforePlayback') {
-          continue // Transient: only meaningful while the player is open
+          continue // No longer used (playing no longer starts torrents that are fully downloaded)
         }
         torrent[key] = x[key]
       }

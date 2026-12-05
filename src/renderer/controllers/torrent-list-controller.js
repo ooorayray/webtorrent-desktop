@@ -162,9 +162,6 @@ module.exports = class TorrentListController {
   toggleTorrent (infoHash) {
     const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
 
-    // The user made an explicit choice, so don't undo it when the player closes
-    delete torrentSummary.pausedBeforePlayback
-
     // A torrent stuck on "path missing" was never actually started, so
     // toggling it should try again rather than pause it
     if (torrentSummary.error === 'path-missing') {
@@ -186,21 +183,10 @@ module.exports = class TorrentListController {
     const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
     if (!torrentSummary) throw new TorrentKeyNotFoundError(infoHash)
     delete torrentSummary.error
-    delete torrentSummary.pausedBeforePlayback
     ipcRenderer.send('wt-stop-torrenting', torrentSummary.infoHash)
     torrentSummary.status = 'new'
     this.startTorrentingSummary(torrentSummary.torrentKey)
     sound.play('ENABLE')
-  }
-
-  // Called when the player closes. If a torrent was only started so that it
-  // could be streamed, put it back the way the user left it.
-  restoreTorrentAfterPlayback (infoHash) {
-    const torrentSummary = TorrentSummary.getByKey(this.state, infoHash)
-    if (!torrentSummary || !torrentSummary.pausedBeforePlayback) return
-    delete torrentSummary.pausedBeforePlayback
-    if (torrentSummary.status !== 'paused') this.pauseTorrent(torrentSummary, false)
-    dispatch('stateSave')
   }
 
   toggleFavorite (infoHash) {
@@ -280,7 +266,6 @@ module.exports = class TorrentListController {
 
   resumeAllTorrents () {
     this.state.saved.torrents.forEach((torrentSummary) => {
-      delete torrentSummary.pausedBeforePlayback
       if (torrentSummary.status === 'paused') {
         torrentSummary.status = 'downloading'
         this.startTorrentingSummary(torrentSummary.torrentKey)
