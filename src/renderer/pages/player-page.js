@@ -1277,6 +1277,16 @@ function renderABLoopRange (state) {
 function renderLoadingBar (state) {
   if (config.IS_TEST) return // Don't integration test the loading bar. Screenshots won't match.
 
+  // Played from disk (the torrent isn't running, so has no progress): the
+  // file server only serves complete files, so it's all there
+  if (state.server && state.server.fromDisk) {
+    return (
+      <div key='loading-bar' className='loading-bar'>
+        <div className='loading-bar-part' style={{ left: 0, width: '100%' }} />
+      </div>
+    )
+  }
+
   const torrentSummary = state.getPlayingTorrentSummary()
   if (!torrentSummary.progress) {
     return null
