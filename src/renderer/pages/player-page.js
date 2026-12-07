@@ -34,7 +34,8 @@ module.exports = class Player extends React.Component {
       return ReactDOM.createPortal(
         <div
           className={'player pip-player is-' + state.playing.type +
-            (state.playing.isPaused ? ' is-paused' : '')}
+            (state.playing.isPaused ? ' is-paused' : '') +
+            (state.shouldHidePlayerControls() ? ' hide-controls' : '')}
           onWheel={handleVolumeWheel}
           onMouseMove={dispatcher('mediaMouseMoved')}
         >

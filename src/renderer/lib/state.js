@@ -230,7 +230,9 @@ function getExternalPlayerName () {
 }
 
 function shouldHidePlayerControls () {
-  return this.location.url() === 'player' &&
+  // The player page, or the custom picture-in-picture window (the main
+  // window is back on the list meanwhile)
+  return (this.location.url() === 'player' || !!this.playing.customPip) &&
     this.playing.mouseStationarySince !== 0 &&
     new Date().getTime() - this.playing.mouseStationarySince > 2000 &&
     !this.playing.mouseInControls &&

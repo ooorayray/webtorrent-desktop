@@ -2074,18 +2074,23 @@ body.pip-window #pip-root {
   height: 100%;
 }
 
-/* Controls and the top bar show on hover, or while paused */
+/* Controls and the top bar show on hover (until the mouse stays still for
+   a while, like the player's), or while paused */
 .pip-player .controls,
 .pip-player .pip-top {
   opacity: 0;
   transition: opacity 0.15s ease-out;
 }
 
-body.pip-window:hover .pip-player .controls,
-body.pip-window:hover .pip-player .pip-top,
+body.pip-window:hover .pip-player:not(.hide-controls) .controls,
+body.pip-window:hover .pip-player:not(.hide-controls) .pip-top,
 .pip-player.is-paused .controls,
 .pip-player.is-paused .pip-top {
   opacity: 1;
+}
+
+.pip-player.hide-controls {
+  cursor: none;
 }
 
 /* A small window: playback, volume, time, and the button to leave */
