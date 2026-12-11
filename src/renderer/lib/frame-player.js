@@ -199,7 +199,7 @@ class FramePlayer {
 
     run.video = this.spawn(run, buildVideoArgs(session, this.geo, this.fps, run.start),
       (chunk) => this.onVideoData(run, chunk),
-      () => { run.videoEnded = true })
+      () => this.onVideoEnd(run))
 
     if (this.hasAudio) {
       run.gain = this.ctx.createGain()
@@ -276,6 +276,7 @@ class FramePlayer {
     child.stderr.on('data', (chunk) => {
       stderr = (stderr + chunk).slice(-4000)
     })
+    child.getErrors = () => stderr.trim()
     child.on('error', (err) => {
       if (this.run === run) this.fail('Could not run FFmpeg: ' + err.message)
     })
@@ -365,13 +366,80 @@ class FramePlayer {
   onAnimationFrame () {
     this.raf = null
     if (this.closed) return
-    const run = this.run
-    if (run && run.started) this.advanceFrames(run, this.getTime())
-    if (this.dirty && this.renderer && this.current) {
-      this.renderer.draw(this.current.buf)
-      this.dirty = false
+    try {
+      const run = this.run
+      if (run && run.started) this.advanceFrames(run, this.getTime())
+      if (this.dirty && this.renderer && this.current) {
+        this.dirty = false
+        this.renderer.draw(this.current.buf)
+        this.lastDrawAt = performance.now()
+      }
+    } catch (err) {
+      console.error('FramePlayer: could not draw a frame', err)
+    } finally {
+      this.scheduleAnimationFrame() // Whatever happens, keep drawing
     }
-    this.scheduleAnimationFrame()
+  }
+
+  // The video FFmpeg is done. Before the end of the file, it failed: tick()
+  // starts it again there
+  onVideoEnd (run) {
+    run.videoEnded = true
+    const end = this.frameTime(run, run.received)
+    const duration = this.session.duration
+    if (duration && end < duration - 2) {
+      run.videoEndedEarly = true
+      console.warn(`FramePlayer: FFmpeg's video stopped at ${end.toFixed(2)} s, before the end ` +
+        `(${duration.toFixed(2)} s). FFmpeg said: ${run.video.getErrors() || '(nothing)'}`)
+    }
+  }
+
+  // What the player is doing, for the console
+  describe () {
+    const run = this.run
+    const info = {
+      time: this.getTime(),
+      paused: this.paused,
+      fps: this.fps.str,
+      frame: this.geo.width + 'x' + this.geo.height,
+      renderer: !!this.renderer,
+      canvasConnected: !!(this.renderer && this.renderer.canvas.isConnected),
+      contextLost: !!(this.renderer && this.renderer.gl.isContextLost()),
+      animationFrameScheduled: !!this.raf,
+      sinceLastDraw: Math.round(performance.now() - (this.lastDrawAt || 0)) + ' ms',
+      pool: this.pool.length
+    }
+    if (run) {
+      Object.assign(info, {
+        start: run.start,
+        started: run.started,
+        stalled: run.stalled,
+        finished: run.finished,
+        shownIndex: run.shown,
+        receivedFrames: run.received,
+        queuedFrames: run.frames.length,
+        nextFrameTime: run.frames.length ? this.frameTime(run, run.frames[0].index) : null,
+        videoEnded: run.videoEnded,
+        videoReadPaused: run.video.stdout.isPaused(),
+        audioEnded: run.audioEnded,
+        videoErrors: run.video.getErrors(),
+        audioErrors: run.audio ? run.audio.getErrors() : null
+      })
+    }
+    if (this.ctx) {
+      const ts = this.ctx.getOutputTimestamp()
+      Object.assign(info, {
+        audioState: this.ctx.state,
+        audioWanted: this.ctxRunning ? 'running' : 'suspended',
+        audioCurrentTime: this.ctx.currentTime,
+        audioHeard: this.heard,
+        audioBase: run && run.base,
+        audioAhead: run && this.audioAhead(run),
+        outputTimestamp: { contextTime: ts.contextTime, performanceTime: ts.performanceTime, now: performance.now() },
+        outputLatency: this.ctx.outputLatency
+      })
+    }
+    return info
   }
 
   // ---- Audio ----
@@ -491,6 +559,7 @@ class FramePlayer {
       run.audioPending = []
     }
     this.advanceFrames(run, run.start) // The first frame, even when paused
+    this.lastDrawAt = performance.now() // (For the warning in tick())
     this.applyRunning()
     if (!this.readyFired) {
       this.readyFired = true
@@ -514,6 +583,16 @@ class FramePlayer {
 
     const time = this.getTime()
     this.advanceFrames(run, time)
+
+    // The video FFmpeg failed midway: start both again there (once per
+    // place, or it would loop on a broken part of the file)
+    if (run.videoEndedEarly && run.frames.length === 0 && !this.paused) {
+      if (this.recoveredAt == null || Math.abs(this.recoveredAt - time) > 3) {
+        this.recoveredAt = time
+        console.warn('FramePlayer: starting FFmpeg again at ' + time.toFixed(2) + ' s')
+        return this.seek(time)
+      }
+    }
 
     // The end: everything shown and heard
     const audioDone = !this.hasAudio || (run.audioEnded && this.ctx.currentTime >= run.nextAudio)
@@ -540,6 +619,13 @@ class FramePlayer {
     } else if (this.hasEnoughBuffered(run)) {
       run.stalled = false
       this.applyRunning()
+    }
+
+    // Playing, but the picture doesn't move: say why, in the console
+    const now = performance.now()
+    if (!run.stalled && now - (this.lastDrawAt || 0) > 1500 && now - (this.lastWarnAt || 0) > 5000) {
+      this.lastWarnAt = now
+      console.warn('FramePlayer: no new frame for 1.5 s', JSON.stringify(this.describe(), null, 2))
     }
 
     if (!run.stalled && performance.now() - this.lastTimeUpdate > 250) {
