@@ -501,7 +501,7 @@ module.exports = class PlaybackController {
     // fails with the usual "can't play" dialog)
     if ((Transcoder.isAlwaysConverted(fileSummary.name) || fileSummary.needsFFmpeg) &&
         state.playing.type !== 'other' && FFmpeg.find(state.saved.prefs.ffmpegPath)) {
-      dispatch('startTranscode')
+      dispatch('startTranscode', { forceConvert: fileSummary.needsFFmpeg === 'convert' })
     }
 
     // otherwise, play the video

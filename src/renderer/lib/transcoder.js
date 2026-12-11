@@ -38,6 +38,12 @@ const FramePlayer = require('./frame-player')
 const ALWAYS_CONVERT = ['.avi', '.wmv', '.asf', '.flv', '.mpg', '.mpeg', '.m2ts', '.mts', '.vob', '.3gp', '.wma']
 const BUFFER_AHEAD = 60 // seconds: stop reading from FFmpeg past this
 const KEEP_BEHIND = 30 // seconds: free what was played longer ago than this
+// Bytes read from FFmpeg but not given to the <video> tag yet: stop reading
+// past this. (Re-wrapping is hundreds of times faster than playing: without
+// a limit, minutes of video come in the first second, Chromium's buffer
+// overflows, and it throws away video near where it's playing. The picture
+// freezes while the sound goes on.)
+const MAX_QUEUED = 4 * 1024 * 1024
 
 const openStreams = new Set()
 let nextId = 1
@@ -101,6 +107,7 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
   let child = null
   let sourceBuffer = null
   let queue = []
+  let queuedBytes = 0
   let ended = false
   let closed = false
   let gotData = false
@@ -131,6 +138,8 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
     child.stdout.on('data', (chunk) => {
       gotData = true
       queue.push(chunk)
+      queuedBytes += chunk.length
+      if (queuedBytes > MAX_QUEUED) child.stdout.pause() // See manageBuffer
       pump()
     })
     child.stdout.on('end', () => {
@@ -155,13 +164,16 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
   function pump () {
     if (closed || !sourceBuffer || sourceBuffer.updating) return
     if (queue.length > 0) {
+      if (bufferedAhead() > BUFFER_AHEAD) return // manageBuffer calls again
       const data = queue.length === 1 ? queue[0] : Buffer.concat(queue)
       queue = []
+      queuedBytes = 0
       try {
         sourceBuffer.appendBuffer(data)
       } catch (err) {
         if (err.name !== 'QuotaExceededError') return fail('Could not play the converted stream: ' + err.message)
         queue.unshift(data) // Buffer full: free some, then try again
+        queuedBytes = data.length
         freeBehind(0)
         setTimeout(pump, 500)
       }
@@ -172,14 +184,19 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
     }
   }
 
+  // Seconds buffered past where it's playing
+  function bufferedAhead () {
+    const buffered = sourceBuffer.buffered
+    return buffered.length ? buffered.end(buffered.length - 1) - getTime() : 0
+  }
+
+  // Read more from FFmpeg once there's room, and give it to the <video>
   function manageBuffer () {
     if (closed || !sourceBuffer || !child) return
-    const now = getTime()
-    const buffered = sourceBuffer.buffered
-    const end = buffered.length ? buffered.end(buffered.length - 1) : 0
-    if (end - now > BUFFER_AHEAD) child.stdout.pause()
-    else child.stdout.resume()
     freeBehind(KEEP_BEHIND)
+    if (queuedBytes <= MAX_QUEUED && bufferedAhead() <= BUFFER_AHEAD) child.stdout.resume()
+    else child.stdout.pause()
+    pump()
   }
 
   function freeBehind (keep) {

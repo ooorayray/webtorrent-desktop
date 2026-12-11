@@ -34,7 +34,15 @@ module.exports = class MediaController {
     if (tc && tc.status !== 'ready') return
 
     // Chromium can't play it: convert it with FFmpeg, if there is one
-    if (!tc && this.findFFmpeg()) return this.startTranscode()
+    if (!tc && this.findFFmpeg()) {
+      // Damaged partway through: re-wrapping it would fail at the same place
+      // (Chromium still decodes it), but FFmpeg's decoder gets past it. Go on
+      // from there.
+      if (isDecodeErrorPartway()) {
+        return this.startTranscode({ forceConvert: true, startTime: state.playing.currentTime })
+      }
+      return this.startTranscode()
+    }
 
     // The re-wrapped video didn't play after all: convert it too
     if (tc && tc.copyVideo && !tc.forceConvert) {
@@ -128,11 +136,13 @@ module.exports = class MediaController {
           playing.audioTracks.selectedIndex = 0
         }
 
-        // Next time, skip trying to play it without FFmpeg
+        // Next time, skip trying to play it without FFmpeg ('convert': nor
+        // re-wrapped, which failed)
         const torrentSummary = TorrentSummary.getByKey(state, playing.infoHash)
         const file = torrentSummary && torrentSummary.files && torrentSummary.files[playing.fileIndex]
-        if (file && !file.needsFFmpeg) {
-          file.needsFFmpeg = true
+        const needs = forceConvert ? 'convert' : true
+        if (file && file.needsFFmpeg !== 'convert' && file.needsFFmpeg !== needs) {
+          file.needsFFmpeg = needs
           dispatch('stateSave')
         }
         if (session.mode === 'decode') this.createFramePlayer(tc, session)
@@ -285,4 +295,11 @@ module.exports = class MediaController {
       modal.externalPlayerNotFound = true
     }
   }
+}
+
+// Did the <video> or <audio> stop partway because Chromium's decoder gave up
+// on damaged data? (Not a format it can't play at all)
+function isDecodeErrorPartway () {
+  const media = PipWindow.getDocument().querySelector('.player .letterbox video, .player .letterbox audio')
+  return !!(media && media.error && media.error.code === 3 /* MEDIA_ERR_DECODE */ && media.currentTime > 0)
 }
