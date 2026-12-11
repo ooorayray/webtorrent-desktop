@@ -11,6 +11,8 @@
 //     it's AAC already. Cheap, for most MKV/MP4 files.
 //   * Convert: other video (XviD/DivX, WMV, MPEG-2, 10-bit H.264...) is
 //     converted to H.264, on the graphics card when possible.
+//   * Decode: that other video isn't converted: FFmpeg only decodes it, and
+//     frame-player.js shows it (Preferences > Playback, on by default).
 //
 // A stream can't be seeked like a file: each seek starts FFmpeg again at the
 // new time (see getStartTime), and the player adds that start time to the
@@ -30,6 +32,7 @@ const cp = require('child_process')
 const path = require('path')
 
 const FFmpeg = require('./ffmpeg')
+const FramePlayer = require('./frame-player')
 
 // Extensions Chromium never plays: go straight to FFmpeg
 const ALWAYS_CONVERT = ['.avi', '.wmv', '.asf', '.flv', '.mpg', '.mpeg', '.m2ts', '.mts', '.vob', '.3gp', '.wma']
@@ -44,10 +47,11 @@ function isAlwaysConverted (fileName) {
 }
 
 // Probes the file and decides how to convert it. Calls onDone(err, session):
-//   { id, info, duration, mode: 'remux' | 'convert', copyVideo, encoder }
+//   { id, info, duration, mode: 'remux' | 'convert' | 'decode', copyVideo, encoder }
 // forceConvert: convert the video even if it looks playable (the re-wrapped
-// stream didn't play)
-function createSession ({ ffmpegPath, input, type, forceConvert }, onDone) {
+// stream didn't play). decode: decode video that needs converting instead
+// (see frame-player.js)
+function createSession ({ ffmpegPath, input, type, forceConvert, decode }, onDone) {
   FFmpeg.probe(ffmpegPath, input, (err, info) => {
     if (err) return onDone(err)
     const hasVideo = type === 'video' && !!info.video
@@ -55,6 +59,7 @@ function createSession ({ ffmpegPath, input, type, forceConvert }, onDone) {
       return onDone(new Error('FFmpeg found no ' + type + ' in this file'))
     }
     const copyVideo = hasVideo && !forceConvert && canPlayVideo(info.video)
+    const decodeVideo = hasVideo && !copyVideo && decode && !!FramePlayer.getGeometry(info.video)
     const finish = (encoder) => onDone(null, {
       id: String(nextId++),
       ffmpegPath,
@@ -66,9 +71,9 @@ function createSession ({ ffmpegPath, input, type, forceConvert }, onDone) {
       copyVideo,
       encoder,
       duration: info.duration,
-      mode: hasVideo && !copyVideo ? 'convert' : 'remux'
+      mode: decodeVideo ? 'decode' : hasVideo && !copyVideo ? 'convert' : 'remux'
     })
-    if (!hasVideo || copyVideo) finish(null)
+    if (!hasVideo || copyVideo || decodeVideo) finish(null)
     else FFmpeg.getH264Encoder(ffmpegPath, finish)
   })
 }
@@ -203,6 +208,7 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
 
 function stopAll () {
   for (const stream of Array.from(openStreams)) stream.close()
+  FramePlayer.closeAll()
 }
 
 function getMimeType (session) {

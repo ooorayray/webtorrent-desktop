@@ -13,6 +13,7 @@ const { calculateEta } = require('../lib/time')
 const PreviewFrames = require('../lib/preview-frames')
 const Bookmarks = require('../lib/bookmarks')
 const PipWindow = require('../lib/pip-window')
+const FramePlayer = require('../lib/frame-player')
 
 // Shows a streaming video player. Standard features + Chromecast + Airplay
 module.exports = class Player extends React.Component {
@@ -100,6 +101,7 @@ function renderMedia (state) {
   // transcode.offset, which is added to the <video> tag's own clock
   const transcode = state.playing.transcode
   const offset = transcode ? transcode.offset : 0
+  if (transcode && transcode.mode === 'decode') return renderDecodedVideo(state, transcode)
 
   // The player's own <video>, inside .letterbox: not the hidden one for the
   // scrubber's thumbnails, which exists first (with the controls), and would
@@ -291,20 +293,40 @@ function renderMedia (state) {
   }
 
   function onEnded () {
-    // A-B loop with B at the very end: go back to A instead of moving on
-    const loop = state.playing.loop
-    if (loop.a !== null && loop.b !== null) {
-      dispatch('skipTo', loop.a)
-      return
-    }
-    if (Playlist.hasNext(state)) {
-      dispatch('nextTrack')
-    } else {
-      // When the last video completes, pause the video instead of looping
-      state.playing.isPaused = true
-      if (state.window.isFullScreen) dispatch('toggleFullScreen')
+    dispatch('mediaEnded')
+  }
+}
+
+// Video Chromium can't decode: FFmpeg decodes it, and frame-player.js draws
+// it on a <canvas>. Like the <video> above, the player follows the state.
+function renderDecodedVideo (state, transcode) {
+  const playing = state.playing
+  const player = FramePlayer.getActive()
+  if (player) {
+    player.setPaused(playing.isPaused)
+    player.setVolume(playing.volume)
+    player.setRate(playing.playbackRate)
+    if (transcode.status === 'ready') {
+      const file = state.getPlayingFileSummary()
+      file.currentTime = playing.currentTime = player.getTime()
+      if (transcode.duration) file.duration = playing.duration = transcode.duration
     }
   }
+  return (
+    <div
+      key='letterbox'
+      className='letterbox'
+      onMouseMove={dispatcher('mediaMouseMoved')}
+    >
+      <canvas
+        className='decoded-video'
+        ref={FramePlayer.attachCanvas}
+        onClick={dispatcher('playPause')}
+        onDoubleClick={dispatcher('toggleFullScreen')}
+      />
+      {renderOverlay(state)}
+    </div>
+  )
 }
 
 function renderOverlay (state) {
@@ -799,10 +821,12 @@ function renderPlayerControls (state) {
   if (transcode && state.playing.location === 'local') {
     const label = transcode.status !== 'ready'
       ? 'FFmpeg...'
-      : transcode.mode === 'convert' ? 'Converting' : 'FFmpeg'
+      : transcode.mode === 'convert' ? 'Converting' : transcode.mode === 'decode' ? 'Decoding' : 'FFmpeg'
     const title = transcode.mode === 'convert'
       ? 'WebTorrent can\'t play this video by itself, so FFmpeg converts it as it plays'
-      : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
+      : transcode.mode === 'decode'
+        ? 'WebTorrent can\'t decode this video by itself, so FFmpeg decodes it and WebTorrent draws the frames (nothing is converted)'
+        : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
     left.push((
       <span key='transcode' className='transcode-badge' title={title}>{label}</span>
     ))

@@ -3,6 +3,7 @@ const telemetry = require('../lib/telemetry')
 const Playlist = require('../lib/playlist')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
+const FramePlayer = require('../lib/frame-player')
 const TorrentSummary = require('../lib/torrent-summary')
 const { dispatch } = require('../lib/dispatcher')
 const PipWindow = require('../lib/pip-window')
@@ -40,6 +41,12 @@ module.exports = class MediaController {
       return this.startTranscode({ forceConvert: true, startTime: state.playing.currentTime })
     }
 
+    // Decoding it failed: try converting it instead
+    if (tc && tc.mode === 'decode') {
+      console.warn('Decoding failed, converting instead: ' + error)
+      return this.startTranscode({ forceConvert: true, noDecode: true, startTime: state.playing.currentTime })
+    }
+
     this.showUnsupported(error, tc && tc.error)
   }
 
@@ -72,7 +79,9 @@ module.exports = class MediaController {
   //   startTime: where to start, in seconds (default: where playback was asked
   //              to start, eg. a resume point or bookmark)
   //   forceConvert: convert the video even if it looks playable
-  startTranscode ({ startTime, forceConvert } = {}) {
+  //   noDecode: convert video Chromium can't decode, even if the preference
+  //             is to decode it (see frame-player.js)
+  startTranscode ({ startTime, forceConvert, noDecode } = {}) {
     const state = this.state
     const playing = state.playing
     const ffmpeg = this.findFFmpeg()
@@ -95,7 +104,8 @@ module.exports = class MediaController {
         ffmpegPath: ffmpeg.path,
         input: Playlist.getCurrentLocalURL(state),
         type: playing.type,
-        forceConvert
+        forceConvert,
+        decode: !noDecode && state.saved.prefs.ffmpegDecode !== false
       }, (err, session) => {
         if (state.playing.transcode !== tc) return // Moved on to another file
         if (err) {
@@ -125,11 +135,41 @@ module.exports = class MediaController {
           file.needsFFmpeg = true
           dispatch('stateSave')
         }
+        if (session.mode === 'decode') this.createFramePlayer(tc, session)
         this.seekTranscode(start)
       })
     }
     if (state.server) begin()
     else ipcRenderer.once('wt-server-running', begin)
+  }
+
+  // Video Chromium can't decode, decoded by FFmpeg and drawn by us
+  createFramePlayer (tc, session) {
+    const playing = this.state.playing
+    const current = () => playing.transcode === tc
+    const player = FramePlayer.create(session, {
+      onReady: () => {
+        if (!current()) return
+        dispatch('mediaSuccess')
+        // Fit the window to the video, like onLoadedMetadata in player-page.js
+        if (!playing.mini && !playing.windowFitted) {
+          playing.windowFitted = true
+          dispatch('setDimensions', { width: player.geo.displayWidth, height: player.geo.displayHeight })
+        }
+      },
+      onTimeUpdate: () => current() && dispatch('mediaTimeUpdate'),
+      onStalled: () => current() && dispatch('mediaStalled'),
+      onEnded: () => current() && dispatch('mediaEnded'),
+      onError: (message) => {
+        if (!current()) return
+        tc.error = message
+        dispatch('mediaError', message)
+      }
+    })
+    player.setVolume(playing.volume)
+    player.rate = playing.playbackRate > 0 ? playing.playbackRate : 1
+    tc.width = player.geo.displayWidth
+    tc.height = player.geo.displayHeight
   }
 
   // (Re)starts the FFmpeg stream at `time` (seconds), with the selected
@@ -140,6 +180,18 @@ module.exports = class MediaController {
     const session = tc && this.sessions.get(tc)
     if (!session) return
     const seq = ++tc.seq
+
+    // Decoded: the player seeks exactly, no keyframe to look for
+    if (tc.mode === 'decode') {
+      const player = FramePlayer.getActive()
+      if (!player || player.session !== session) return
+      time = Math.max(0, Math.min(time, (session.duration || Infinity) - 0.5))
+      player.seek(time, { audioIndex: playing.audioTracks.selectedIndex })
+      tc.offset = 0
+      tc.status = 'ready'
+      playing.currentTime = time
+      return dispatch('update')
+    }
     tc.status = 'seeking'
     Transcoder.getStartTime(session, time, ({ seek, offset }) => {
       if (playing.transcode !== tc || tc.seq !== seq) return // Another seek since

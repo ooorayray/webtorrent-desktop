@@ -350,6 +350,7 @@ const dispatchHandlers = {
 
   // Local media: <video>, <audio>, external players
   mediaStalled: () => controllers.media().mediaStalled(),
+  mediaEnded: () => controllers.playback().mediaEnded(),
   mediaError: (err) => controllers.media().mediaError(err),
   mediaSuccess: () => controllers.media().mediaSuccess(),
   mediaTimeUpdate: () => controllers.media().mediaTimeUpdate(),

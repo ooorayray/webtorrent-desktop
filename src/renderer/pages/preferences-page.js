@@ -80,6 +80,28 @@ class PreferencesPage extends React.Component {
     dispatch('updatePreferences', 'openExternalPlayer', !isChecked)
   }
 
+  ffmpegDecodeCheckbox () {
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={this.props.state.saved.prefs.ffmpegDecode !== false}
+          label='Decode unsupported video with FFmpeg, without converting it (experimental)'
+          onCheck={this.handleFFmpegDecodeChange}
+        />
+        <p>
+          For video WebTorrent can't play by itself (XviD, MPEG-2, WMV, 10-bit H.264...), FFmpeg
+          only decodes it and WebTorrent shows the frames, which is lighter than converting it.
+          Uncheck to convert it as it plays instead.
+        </p>
+      </Preference>
+    )
+  }
+
+  handleFFmpegDecodeChange (e, isChecked) {
+    dispatch('updatePreferences', 'ffmpegDecode', isChecked)
+  }
+
   highestPlaybackPriorityCheckbox () {
     return (
       <Preference>
@@ -540,6 +562,7 @@ class PreferencesPage extends React.Component {
           {this.openExternalPlayerCheckbox()}
           {this.externalPlayerPathSelector()}
           {this.ffmpegPathSelector()}
+          {this.ffmpegDecodeCheckbox()}
           {this.highestPlaybackPriorityCheckbox()}
           {this.miniPlayerCheckbox()}
           {this.keepWindowSizeCheckbox()}

@@ -164,13 +164,22 @@ function parseProbe (text) {
     if (!m) continue
     const [, language, kind, codec, , profile, rest] = m
     if (kind === 'Video' && !info.video && !/\(attached pic\)/.test(line)) {
+      // ..., yuv420p10le(tv, bt709), 1920x1080 [SAR 1:1 DAR 16:9], 23.98 fps, 23.98 tbr, ...
       const pixFmt = (/,\s*([a-z0-9_]+)(?:\(|,|$)/.exec(rest) || [])[1] || ''
+      const size = /, (\d{2,5})x(\d{2,5})\b/.exec(rest)
+      const sar = /\[SAR (\d+):(\d+)/.exec(rest)
+      const fps = /, (\d+(?:\.\d+)?)(k?) fps/.exec(rest) || /, (\d+(?:\.\d+)?)(k?) tbr/.exec(rest)
       info.video = {
         codec,
         profile: profile || '',
         pixFmt,
         tenBit: /p1[0-6](le|be)?$|^p010/.test(pixFmt) || /\b1[0-2]\b/.test(profile || ''),
-        interlaced: /(top|bottom) (coded )?first/.test(rest)
+        interlaced: /(top|bottom) (coded )?first/.test(rest),
+        width: size ? Number(size[1]) : 0,
+        height: size ? Number(size[2]) : 0,
+        sar: sar && Number(sar[1]) > 0 && Number(sar[2]) > 0 ? Number(sar[1]) / Number(sar[2]) : 1,
+        fps: fps ? Number(fps[1]) * (fps[2] ? 1000 : 1) : null,
+        bt709: /\bbt709\b/.test(rest) ? true : /\b(bt470bg|smpte170m)\b/.test(rest) ? false : null
       }
     } else if (kind === 'Audio') {
       info.audio.push({ codec, index: info.audio.length, language: language || '' })

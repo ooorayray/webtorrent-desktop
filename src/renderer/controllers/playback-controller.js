@@ -13,6 +13,7 @@ const Bookmarks = require('../lib/bookmarks')
 const State = require('../lib/state')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
+const FramePlayer = require('../lib/frame-player')
 const PipWindow = require('../lib/pip-window')
 const FileServer = require('../lib/file-server')
 
@@ -124,6 +125,8 @@ module.exports = class PlaybackController {
       if (state.playing.isPaused) mediaTag.play()
       else mediaTag.pause()
     }
+    const framePlayer = getFramePlayer(state)
+    if (!state.window.isVisible && framePlayer) framePlayer.setPaused(!state.playing.isPaused)
 
     if (state.playing.isPaused) this.play()
     else this.pause()
@@ -250,7 +253,8 @@ module.exports = class PlaybackController {
     this.abLoopTimer = setInterval(() => {
       const loop = this.state.playing.loop
       const media = getMainMedia()
-      if (!loop || loop.a === null || loop.b === null || !media) {
+      const hasMedia = media || getFramePlayer(this.state)
+      if (!loop || loop.a === null || loop.b === null || !hasMedia) {
         clearInterval(this.abLoopTimer)
         this.abLoopTimer = null
         return
@@ -259,7 +263,7 @@ module.exports = class PlaybackController {
       if (transcode) {
         // Played through FFmpeg: seeking restarts the stream, so wait for it
         if (transcode.status !== 'ready') return
-        if (getMediaTime(this.state) >= loop.b || media.ended) this.skipTo(loop.a)
+        if (getMediaTime(this.state) >= loop.b || (media && media.ended)) this.skipTo(loop.a)
         return
       }
       if (media.currentTime >= loop.b || media.ended) {
@@ -601,7 +605,10 @@ module.exports = class PlaybackController {
   togglePictureInPicture () {
     const state = this.state
     if (state.playing.customPip) return this.exitCustomPip(state.playing.pipFromPlayer)
-    if (!document.pictureInPictureElement && state.saved.prefs.pipMode !== 'native') {
+    // (Chromium's own picture-in-picture needs a <video>: decoded video is
+    // drawn on a <canvas>)
+    if (!document.pictureInPictureElement &&
+        (state.saved.prefs.pipMode !== 'native' || getFramePlayer(state))) {
       return this.enterCustomPip()
     }
     this.toggleNativePictureInPicture()
@@ -615,8 +622,11 @@ module.exports = class PlaybackController {
     if (!this.isPlayerActive()) return
 
     const video = getMainVideo()
+    const framePlayer = getFramePlayer(state)
     const time = getMediaTime(state)
-    const aspectRatio = video && video.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9
+    const aspectRatio = framePlayer
+      ? framePlayer.geo.displayWidth / framePlayer.geo.displayHeight
+      : video && video.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9
     try {
       PipWindow.open({
         aspectRatio,
@@ -703,6 +713,24 @@ module.exports = class PlaybackController {
     if (fromPip && video && video.paused && !video.ended) this.pause()
   }
 
+  // The file played to the end
+  mediaEnded () {
+    const state = this.state
+    // A-B loop with B at the very end: go back to A instead of moving on
+    const loop = state.playing.loop
+    if (loop.a !== null && loop.b !== null) {
+      this.skipTo(loop.a)
+      return
+    }
+    if (Playlist.hasNext(state)) {
+      this.nextTrack()
+    } else {
+      // When the last video completes, pause the video instead of looping
+      state.playing.isPaused = true
+      if (state.window.isFullScreen) dispatch('toggleFullScreen')
+    }
+  }
+
   closePlayer () {
     console.log('closePlayer')
 
@@ -764,6 +792,8 @@ function getMainVideo () {
 // Where the playing file is, in seconds: the <video> tag's clock, plus where
 // the stream started when it's played through FFmpeg
 function getMediaTime (state) {
+  const framePlayer = getFramePlayer(state)
+  if (framePlayer) return framePlayer.getTime()
   const media = getMainMedia()
   if (!media) return state.playing.currentTime
   const transcode = state.playing.transcode
@@ -771,6 +801,12 @@ function getMediaTime (state) {
   // Until the <video> tag switches to the new stream, its clock is the old one's
   if (transcode.status !== 'ready' || media.src !== transcode.url) return state.playing.currentTime
   return transcode.offset + media.currentTime
+}
+
+// Video decoded by FFmpeg and drawn on a <canvas> (see frame-player.js)
+function getFramePlayer (state) {
+  const transcode = state.playing.transcode
+  return (transcode && transcode.mode === 'decode' && FramePlayer.getActive()) || null
 }
 
 // The main <video> or <audio> element
