@@ -158,6 +158,8 @@ function setupStateSaved () {
       confirmRemoveTorrent: true, /* ask before removing a torrent from the list */
       ffmpegPath: null, /* FFmpeg, for formats WebTorrent can't play. null: find or download it */
       ffmpegDecode: true, /* video WebTorrent can't decode: FFmpeg decodes it (true) or converts it (false) */
+      mpv: false, /* play what Chromium can't with libmpv, instead of FFmpeg (experimental, Windows 11) */
+      mpvPath: null, /* libmpv-2.dll. null: the one in the config folder (see main/mpv.js) */
       stopSeeding: 'never', /* stop seeding finished torrents: 'never', 'whenDone' or 'afterUpload' (see seeding-limits.js) */
       stopSeedingRatio: null, /* 'afterUpload': percent of the torrent's size */
       stopSeedingSizeGB: null, /* 'afterUpload': gigabytes */

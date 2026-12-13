@@ -24,6 +24,7 @@ const debounce = require('debounce')
 const config = require('../../config')
 const log = require('../log')
 const menu = require('../menu')
+const mpv = require('../mpv')
 
 function init (state, options) {
   if (main.win) {
@@ -51,7 +52,8 @@ function init (state, options) {
       backgroundThrottling: false
     },
     x: initialBounds.x,
-    y: initialBounds.y
+    y: initialBounds.y,
+    ...mpv.getWindowOptions(state.saved.prefs)
   })
   require('@electron/remote/main').enable(win.webContents)
 
@@ -95,7 +97,8 @@ function init (state, options) {
           // gets its own process, and window.open() would return null.
           sandbox: false,
           backgroundThrottling: false
-        }
+        },
+        ...mpv.getWindowOptions(state.saved.prefs)
       }
     }
   })
@@ -114,6 +117,7 @@ function init (state, options) {
       if (child.isDestroyed() || !child.isVisible() || child.isFocused()) return
       child.moveTop()
     }, 1000)
+    child.on('close', () => mpv.onPipClosing())
     child.on('closed', () => {
       clearInterval(keepOnTop)
       if (main.pipWin === child) main.pipWin = null

@@ -13,6 +13,7 @@ const { dispatch } = require('../lib/dispatcher')
 const config = require('../../config')
 const FileTags = require('../lib/file-tags')
 const FFmpeg = require('../lib/ffmpeg')
+const MpvPlayer = require('../lib/mpv-player')
 
 class PreferencesPage extends React.Component {
   constructor (props) {
@@ -100,6 +101,48 @@ class PreferencesPage extends React.Component {
 
   handleFFmpegDecodeChange (e, isChecked) {
     dispatch('updatePreferences', 'ffmpegDecode', isChecked)
+  }
+
+  // Only where it can work: see main/mpv.js
+  mpvCheckbox () {
+    const prefs = this.props.state.saved.prefs
+    const status = MpvPlayer.getStatus(prefs)
+    if (!status.supported) return null
+    let note = null
+    if (prefs.mpv && !status.path) {
+      note = `Choose libmpv-2.dll below, or put it at ${status.defaultPath}. Until then, FFmpeg is used.`
+    } else if (prefs.mpv && !status.ready) {
+      note = 'Restart WebTorrent to start using mpv.'
+    }
+    return (
+      <Preference>
+        <Checkbox
+          className='control'
+          checked={!!prefs.mpv}
+          label='Play unsupported video with mpv (experimental)'
+          onCheck={(e, isChecked) => dispatch('updatePreferences', 'mpv', isChecked)}
+        />
+        <p>
+          For video WebTorrent can't play by itself: full quality (4K, 10-bit), surround sound, fast
+          seeking, and the subtitles inside the file. FFmpeg is still used if mpv can't play it.
+        </p>
+        {note ? <p><strong>{note}</strong></p> : null}
+        {prefs.mpv
+          ? (
+            <PathSelector
+              dialog={{
+                title: 'Select libmpv-2.dll',
+                properties: ['openFile'],
+                filters: [{ name: 'libmpv', extensions: ['dll'] }]
+              }}
+              onChange={(filePath) => dispatch('updatePreferences', 'mpvPath', filePath || null)}
+              title='libmpv'
+              value={prefs.mpvPath || status.path || ''}
+            />
+            )
+          : null}
+      </Preference>
+    )
   }
 
   highestPlaybackPriorityCheckbox () {
@@ -563,6 +606,7 @@ class PreferencesPage extends React.Component {
           {this.externalPlayerPathSelector()}
           {this.ffmpegPathSelector()}
           {this.ffmpegDecodeCheckbox()}
+          {this.mpvCheckbox()}
           {this.highestPlaybackPriorityCheckbox()}
           {this.miniPlayerCheckbox()}
           {this.keepWindowSizeCheckbox()}

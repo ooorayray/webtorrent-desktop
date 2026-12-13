@@ -223,6 +223,12 @@ function init () {
   })
 
   /**
+   * Video played with libmpv
+   */
+
+  require('./mpv').init()
+
+  /**
    * Message passing
    */
 

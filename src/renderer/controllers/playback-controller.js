@@ -14,6 +14,7 @@ const State = require('../lib/state')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
 const FramePlayer = require('../lib/frame-player')
+const MpvPlayer = require('../lib/mpv-player')
 const PipWindow = require('../lib/pip-window')
 const FileServer = require('../lib/file-server')
 
@@ -497,10 +498,11 @@ module.exports = class PlaybackController {
     }
 
     // Formats Chromium never plays, or files that needed FFmpeg before: go
-    // straight to FFmpeg, if there is one (otherwise Chromium tries, and
-    // fails with the usual "can't play" dialog)
+    // straight to FFmpeg (or mpv), if there is one (otherwise Chromium tries,
+    // and fails with the usual "can't play" dialog)
     if ((Transcoder.isAlwaysConverted(fileSummary.name) || fileSummary.needsFFmpeg) &&
-        state.playing.type !== 'other' && FFmpeg.find(state.saved.prefs.ffmpegPath)) {
+        state.playing.type !== 'other' && (FFmpeg.find(state.saved.prefs.ffmpegPath) ||
+        (state.playing.type === 'video' && MpvPlayer.canPlay(state.saved.prefs)))) {
       dispatch('startTranscode', { forceConvert: fileSummary.needsFFmpeg === 'convert' })
     }
 
@@ -624,7 +626,7 @@ module.exports = class PlaybackController {
     const video = getMainVideo()
     const framePlayer = getFramePlayer(state)
     const time = getMediaTime(state)
-    const aspectRatio = framePlayer
+    const aspectRatio = framePlayer && framePlayer.geo
       ? framePlayer.geo.displayWidth / framePlayer.geo.displayHeight
       : video && video.videoWidth ? video.videoWidth / video.videoHeight : 16 / 9
     try {
@@ -665,7 +667,9 @@ module.exports = class PlaybackController {
   // A new <video> tag (eg. in another window): start it where the old one was
   reloadMediaAt (time) {
     if (!Number.isFinite(time)) return
-    if (this.state.playing.transcode) dispatch('seekTranscode', time)
+    const transcode = this.state.playing.transcode
+    if (transcode && transcode.mode === 'mpv') return // Keeps playing, wherever it's shown
+    if (transcode) dispatch('seekTranscode', time)
     else this.state.playing.jumpToTime = time
   }
 
@@ -803,9 +807,11 @@ function getMediaTime (state) {
   return transcode.offset + media.currentTime
 }
 
-// Video decoded by FFmpeg and drawn on a <canvas> (see frame-player.js)
+// Video that isn't in a <video> tag: decoded by FFmpeg and drawn on a <canvas>
+// (see frame-player.js), or played by mpv (see mpv-player.js)
 function getFramePlayer (state) {
   const transcode = state.playing.transcode
+  if (transcode && transcode.mode === 'mpv') return MpvPlayer.getActive()
   return (transcode && transcode.mode === 'decode' && FramePlayer.getActive()) || null
 }
 

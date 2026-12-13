@@ -14,6 +14,7 @@ const PreviewFrames = require('../lib/preview-frames')
 const Bookmarks = require('../lib/bookmarks')
 const PipWindow = require('../lib/pip-window')
 const FramePlayer = require('../lib/frame-player')
+const MpvPlayer = require('../lib/mpv-player')
 
 // Shows a streaming video player. Standard features + Chromecast + Airplay
 module.exports = class Player extends React.Component {
@@ -102,6 +103,7 @@ function renderMedia (state) {
   const transcode = state.playing.transcode
   const offset = transcode ? transcode.offset : 0
   if (transcode && transcode.mode === 'decode') return renderDecodedVideo(state, transcode)
+  if (transcode && transcode.mode === 'mpv') return renderMpvVideo(state, transcode)
 
   // The player's own <video>, inside .letterbox: not the hidden one for the
   // scrubber's thumbnails, which exists first (with the controls), and would
@@ -321,6 +323,50 @@ function renderDecodedVideo (state, transcode) {
       <canvas
         className='decoded-video'
         ref={FramePlayer.attachCanvas}
+        onClick={dispatcher('playPause')}
+        onDoubleClick={dispatcher('toggleFullScreen')}
+      />
+      {renderOverlay(state)}
+    </div>
+  )
+}
+
+// Video played by mpv, in a window under this page (see mpv-player.js): the
+// element is only its place. The player follows the state too.
+function renderMpvVideo (state, transcode) {
+  const playing = state.playing
+  const player = MpvPlayer.getActive()
+  if (player) {
+    // Back from casting: go on from where that was
+    if (playing.jumpToTime != null) {
+      player.seek(playing.jumpToTime)
+      playing.jumpToTime = null
+    }
+    player.setPaused(playing.isPaused)
+    player.setVolume(playing.volume)
+    player.setRate(playing.playbackRate)
+    const audioTrack = playing.audioTracks.tracks[playing.audioTracks.selectedIndex]
+    if (audioTrack) player.setAudioTrack(audioTrack.mpvId)
+    const subtitles = playing.subtitles.tracks[playing.subtitles.selectedIndex] || null
+    player.setSubtitles(subtitles)
+    if (transcode.status === 'ready') {
+      const file = state.getPlayingFileSummary()
+      file.currentTime = playing.currentTime = player.getTime()
+      if (player.duration) file.duration = playing.duration = player.duration
+      // Remember a subtitles file, like renderMedia
+      if (subtitles && subtitles.mpvId == null) file.selectedSubtitle = subtitles.filePath
+      else delete file.selectedSubtitle
+    }
+  }
+  return (
+    <div
+      key='letterbox'
+      className='letterbox'
+      onMouseMove={dispatcher('mediaMouseMoved')}
+    >
+      <div
+        className='mpv-video'
+        ref={MpvPlayer.attach}
         onClick={dispatcher('playPause')}
         onDoubleClick={dispatcher('toggleFullScreen')}
       />
@@ -820,13 +866,15 @@ function renderPlayerControls (state) {
   const transcode = state.playing.transcode
   if (transcode && state.playing.location === 'local') {
     const label = transcode.status !== 'ready'
-      ? 'FFmpeg...'
-      : transcode.mode === 'convert' ? 'Converting' : transcode.mode === 'decode' ? 'Decoding' : 'FFmpeg'
-    const title = transcode.mode === 'convert'
-      ? 'WebTorrent can\'t play this video by itself, so FFmpeg converts it as it plays'
-      : transcode.mode === 'decode'
-        ? 'WebTorrent can\'t decode this video by itself, so FFmpeg decodes it and WebTorrent draws the frames (nothing is converted)'
-        : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
+      ? (transcode.mode === 'mpv' ? 'mpv...' : 'FFmpeg...')
+      : transcode.mode === 'mpv' ? 'mpv' : transcode.mode === 'convert' ? 'Converting' : transcode.mode === 'decode' ? 'Decoding' : 'FFmpeg'
+    const title = transcode.mode === 'mpv'
+      ? 'WebTorrent can\'t play this video by itself, so mpv plays it'
+      : transcode.mode === 'convert'
+        ? 'WebTorrent can\'t play this video by itself, so FFmpeg converts it as it plays'
+        : transcode.mode === 'decode'
+          ? 'WebTorrent can\'t decode this video by itself, so FFmpeg decodes it and WebTorrent draws the frames (nothing is converted)'
+          : 'FFmpeg re-wraps this file as it plays (the video is unchanged), so WebTorrent can play it'
     left.push((
       <span key='transcode' className='transcode-badge' title={title}>{label}</span>
     ))

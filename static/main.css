@@ -1269,6 +1269,33 @@ body.drag .app::after {
   object-fit: contain;
 }
 
+/*
+ * Video played by mpv, in a window under the page (see renderer/lib/mpv-player.js):
+ * the page is see-through there. Full player (or picture-in-picture): all of
+ * it. Mini player: only a hole in the list.
+ */
+.player .mpv-video {
+  width: 100%;
+  height: 100%;
+}
+
+html.mpv-full,
+html.mpv-full body,
+html.mpv-full .app,
+html.mpv-full .pip-window .app,
+html.mpv-full .player,
+html.mpv-mini,
+html.mpv-mini body,
+html.mpv-mini .app,
+html.mpv-mini .player {
+  background: transparent;
+}
+
+html.mpv-mini .content {
+  background: rgb(30, 30, 30); /* Like .app, which is see-through */
+  clip-path: var(--mpv-hole);
+}
+
 .player .name {
   font-size: 20px;
   font-weight: bold;

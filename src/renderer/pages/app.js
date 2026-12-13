@@ -79,6 +79,7 @@ class App extends React.Component {
           <Header state={state} />
           {this.getErrorPopover()}
           <div key='content' className='content'>{this.getView()}</div>
+          {this.getPlayer()}
           {this.getModal()}
         </div>
       </MuiThemeProvider>
@@ -131,18 +132,22 @@ class App extends React.Component {
     const state = this.props.state
     const url = state.location.url()
     const View = Views[url]()
+    return <View key={'view-' + url} state={state} />
+  }
+
+  // (Outside of the content: mpv's video shows through a hole in that, see
+  // mpv-player.js)
+  getPlayer () {
+    const state = this.props.state
+    const url = state.location.url()
 
     // Player screen, or the mini player while browsing other screens. Always in
     // the same place in the tree, so React never recreates the <video>.
     const isMini = url !== 'player'
     const showPlayer = url === 'player' || state.playing.mini
-    let player = null
-    if (showPlayer) {
-      const Player = require('./player-page')
-      player = <Player key='player' state={state} mini={isMini} />
-    }
-
-    return [<View key={'view-' + url} state={state} />, player]
+    if (!showPlayer) return null
+    const Player = require('./player-page')
+    return <Player key='player' state={state} mini={isMini} />
   }
 }
 

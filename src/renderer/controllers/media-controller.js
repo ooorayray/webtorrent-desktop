@@ -4,6 +4,7 @@ const Playlist = require('../lib/playlist')
 const FFmpeg = require('../lib/ffmpeg')
 const Transcoder = require('../lib/transcoder')
 const FramePlayer = require('../lib/frame-player')
+const MpvPlayer = require('../lib/mpv-player')
 const TorrentSummary = require('../lib/torrent-summary')
 const { dispatch } = require('../lib/dispatcher')
 const PipWindow = require('../lib/pip-window')
@@ -30,8 +31,20 @@ module.exports = class MediaController {
     if (state.playing.location !== 'local') return
 
     const tc = state.playing.transcode
+    // mpv couldn't play it: try FFmpeg
+    if (tc && tc.mode === 'mpv') {
+      console.warn('mpv failed: ' + error)
+      if (!this.findFFmpeg()) return this.showUnsupported(error)
+      return this.startTranscode({ noMpv: true, startTime: state.playing.currentTime })
+    }
+
     // The stream is being (re)started: errors are from the one it replaces
     if (tc && tc.status !== 'ready') return
+
+    // Chromium can't play it: use mpv instead, if it's on
+    if (!tc && this.canUseMpv()) {
+      return this.startTranscode(isDecodeErrorPartway() ? { startTime: state.playing.currentTime } : {})
+    }
 
     // Chromium can't play it: convert it with FFmpeg, if there is one
     if (!tc && this.findFFmpeg()) {
@@ -83,17 +96,24 @@ module.exports = class MediaController {
     return FFmpeg.find(this.state.saved.prefs.ffmpegPath)
   }
 
-  // Plays the current file through FFmpeg (see transcoder.js).
+  canUseMpv () {
+    return this.state.playing.type === 'video' && MpvPlayer.canPlay(this.state.saved.prefs)
+  }
+
+  // Plays the current file through FFmpeg (see transcoder.js), or with mpv if
+  // it's on (see mpv-player.js).
   //   startTime: where to start, in seconds (default: where playback was asked
   //              to start, eg. a resume point or bookmark)
   //   forceConvert: convert the video even if it looks playable
   //   noDecode: convert video Chromium can't decode, even if the preference
   //             is to decode it (see frame-player.js)
-  startTranscode ({ startTime, forceConvert, noDecode } = {}) {
+  //   noMpv: use FFmpeg even if mpv is on
+  startTranscode ({ startTime, forceConvert, noDecode, noMpv } = {}) {
     const state = this.state
     const playing = state.playing
+    const useMpv = !noMpv && this.canUseMpv()
     const ffmpeg = this.findFFmpeg()
-    if (!ffmpeg) return this.showUnsupported('FFmpeg was not found')
+    if (!ffmpeg && !useMpv) return this.showUnsupported('FFmpeg was not found')
     if (!['video', 'audio'].includes(playing.type)) return
 
     let start = 0
@@ -103,11 +123,14 @@ module.exports = class MediaController {
     playing.jumpToTime = null
 
     Transcoder.stopAll()
+    removeFileSubtitles(playing.subtitles)
     const tc = { status: 'starting', offset: start, seq: 0, url: null, mode: null, copyVideo: false, forceConvert: !!forceConvert }
     playing.transcode = tc
     playing.location = 'local'
 
     const begin = () => {
+      if (Number.isFinite(tc.startAt)) start = tc.startAt
+      if (useMpv) return this.startMpv(tc, start)
       Transcoder.createSession({
         ffmpegPath: ffmpeg.path,
         input: Playlist.getCurrentLocalURL(state),
@@ -136,21 +159,83 @@ module.exports = class MediaController {
           playing.audioTracks.selectedIndex = 0
         }
 
-        // Next time, skip trying to play it without FFmpeg ('convert': nor
-        // re-wrapped, which failed)
-        const torrentSummary = TorrentSummary.getByKey(state, playing.infoHash)
-        const file = torrentSummary && torrentSummary.files && torrentSummary.files[playing.fileIndex]
-        const needs = forceConvert ? 'convert' : true
-        if (file && file.needsFFmpeg !== 'convert' && file.needsFFmpeg !== needs) {
-          file.needsFFmpeg = needs
-          dispatch('stateSave')
-        }
+        this.rememberNeedsFFmpeg(forceConvert ? 'convert' : true)
         if (session.mode === 'decode') this.createFramePlayer(tc, session)
-        this.seekTranscode(start)
+        this.seekTranscode(Number.isFinite(tc.startAt) ? tc.startAt : start)
       })
     }
     if (state.server) begin()
     else ipcRenderer.once('wt-server-running', begin)
+  }
+
+  // Next time, skip trying to play the file without FFmpeg (or mpv)
+  // ('convert': nor re-wrapped, which failed)
+  rememberNeedsFFmpeg (needs) {
+    const { state } = this
+    const torrentSummary = TorrentSummary.getByKey(state, state.playing.infoHash)
+    const file = torrentSummary && torrentSummary.files && torrentSummary.files[state.playing.fileIndex]
+    if (file && file.needsFFmpeg !== 'convert' && file.needsFFmpeg !== needs) {
+      file.needsFFmpeg = needs
+      dispatch('stateSave')
+    }
+  }
+
+  // Plays the file with mpv (see mpv-player.js)
+  startMpv (tc, start) {
+    const { state } = this
+    const { playing } = state
+    if (playing.transcode !== tc) return // Moved on to another file
+    const current = () => playing.transcode === tc
+    tc.mode = 'mpv'
+    tc.hasAudio = true
+    const player = MpvPlayer.create({
+      libraryPath: state.saved.prefs.mpvPath,
+      input: Playlist.getCurrentLocalURL(state),
+      start,
+      volume: playing.volume,
+      rate: playing.playbackRate > 0 ? playing.playbackRate : 1,
+      paused: playing.isPaused
+    }, {
+      onReady: () => {
+        if (!current()) return
+        tc.status = 'ready'
+        this.rememberNeedsFFmpeg(true)
+        dispatch('mediaSuccess')
+        // Fit the window to the video, like onLoadedMetadata in player-page.js
+        const dimensions = { width: player.geo.displayWidth, height: player.geo.displayHeight }
+        tc.width = dimensions.width
+        tc.height = dimensions.height
+        if (!playing.mini && !playing.windowFitted) {
+          playing.windowFitted = true
+          dispatch('setDimensions', dimensions)
+        }
+        dispatch('update')
+      },
+      onTracks: (tracks) => {
+        if (!current()) return
+        if (!tracks.some((track) => track.type === 'video')) {
+          return dispatch('mediaError', 'No video in this file')
+        }
+        const audio = tracks.filter((track) => track.type === 'audio')
+        playing.audioTracks.tracks = audio.map((track, i) => ({
+          label: getTrackLabel(track, i) + ` (${track.codec})`,
+          language: track.lang,
+          mpvId: track.id
+        }))
+        playing.audioTracks.selectedIndex = Math.max(0, audio.findIndex((track) => track.selected))
+        addFileSubtitles(playing.subtitles, tracks.filter((track) => track.type === 'sub'))
+        dispatch('update')
+      },
+      onTimeUpdate: () => current() && dispatch('mediaTimeUpdate'),
+      onStalled: () => current() && dispatch('mediaStalled'),
+      onEnded: () => current() && dispatch('mediaEnded'),
+      onError: (message) => {
+        if (current()) dispatch('mediaError', message)
+      }
+    })
+    tc.offset = 0
+    playing.currentTime = start
+    dispatch('update')
   }
 
   // Video Chromium can't decode, decoded by FFmpeg and drawn by us
@@ -187,8 +272,18 @@ module.exports = class MediaController {
   seekTranscode (time) {
     const playing = this.state.playing
     const tc = playing.transcode
+    if (tc && tc.mode === 'mpv') {
+      const player = MpvPlayer.getActive()
+      if (!player) return
+      player.seek(Math.min(time, (player.duration || Infinity) - 0.5))
+      playing.currentTime = player.getTime()
+      return dispatch('update')
+    }
     const session = tc && this.sessions.get(tc)
-    if (!session) return
+    if (!session) {
+      if (tc) tc.startAt = time // Still starting: start there
+      return
+    }
     const seq = ++tc.seq
 
     // Decoded: the player seeks exactly, no keyframe to look for
@@ -295,6 +390,29 @@ module.exports = class MediaController {
       modal.externalPlayerNotFound = true
     }
   }
+}
+
+// 'English', 'ENG', 'Track 2'...
+function getTrackLabel (track, i) {
+  const language = track.lang ? track.lang.toUpperCase() : null
+  if (track.title) return language ? `${language}: ${track.title}` : track.title
+  return language || 'Track ' + (i + 1)
+}
+
+// The subtitles inside the file, which only mpv can show, in the player's menu
+// along with subtitles files. (filePath tells them apart)
+function addFileSubtitles (subtitles, tracks) {
+  removeFileSubtitles(subtitles)
+  tracks.forEach((track, i) => {
+    const label = getTrackLabel(track, i)
+    subtitles.tracks.push({ label, language: label, filePath: 'mpv:' + track.id, mpvId: track.id })
+  })
+}
+
+function removeFileSubtitles (subtitles) {
+  const selected = subtitles.tracks[subtitles.selectedIndex]
+  subtitles.tracks = subtitles.tracks.filter((track) => track.mpvId == null)
+  subtitles.selectedIndex = subtitles.tracks.indexOf(selected)
 }
 
 // Did the <video> or <audio> stop partway because Chromium's decoder gave up

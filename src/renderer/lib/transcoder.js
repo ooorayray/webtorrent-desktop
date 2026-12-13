@@ -33,6 +33,7 @@ const path = require('path')
 
 const FFmpeg = require('./ffmpeg')
 const FramePlayer = require('./frame-player')
+const MpvPlayer = require('./mpv-player')
 
 // Extensions Chromium never plays: go straight to FFmpeg
 const ALWAYS_CONVERT = ['.avi', '.wmv', '.asf', '.flv', '.mpg', '.mpeg', '.m2ts', '.mts', '.vob', '.3gp', '.wma']
@@ -226,6 +227,7 @@ function openStream (session, { seek, audioIndex, getTime, onError }) {
 function stopAll () {
   for (const stream of Array.from(openStreams)) stream.close()
   FramePlayer.closeAll()
+  MpvPlayer.closeAll()
 }
 
 function getMimeType (session) {
