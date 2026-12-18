@@ -601,6 +601,17 @@ module.exports = class PlaybackController {
     state.location.clearForward('player')
   }
 
+  // The window was closed (to the tray, or with "Hide to tray"): stop playing,
+  // instead of going on in the hidden mini player. Except in a
+  // picture-in-picture window, which is still there to see.
+  windowHidden () {
+    const state = this.state
+    if (this.isPlayerActive() && !state.playing.customPip && !document.pictureInPictureElement) {
+      this.stopPlayback()
+    }
+    dispatch('backToList')
+  }
+
   // Picture-in-picture: a floating, always-on-top video window. Custom (our
   // own window, with all the player's controls) or native (Chromium's, with
   // basic controls), as set in Preferences.

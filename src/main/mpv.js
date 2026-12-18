@@ -430,6 +430,7 @@ function win32 () {
   const SetWindowPos = user32.func('bool __stdcall SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32_t)')
   const SetParent = user32.func('intptr_t __stdcall SetParent(intptr_t, intptr_t)')
   const ShowWindow = user32.func('bool __stdcall ShowWindow(intptr_t, int)')
+  const EnableWindow = user32.func('bool __stdcall EnableWindow(intptr_t, bool)')
 
   const WS_CHILD = 0x40000000
   const WS_CLIPSIBLINGS = 0x04000000
@@ -448,11 +449,16 @@ function win32 () {
       GetClientRect(handle, rect)
       return rect.bottom
     },
-    // (The "Static" class lets mouse events through to the window behind)
+    // Disabled, so that the mouse goes to the page over it, mpv's own window
+    // (in the container) included: Windows sends the mouse messages over a
+    // disabled child window to its parent. (Otherwise mpv's window, on mpv's
+    // own thread, would take them, and the page would never see the mouse move
+    // over the video.)
     createContainer: (parent) => {
       const handle = Number(CreateWindowExW(0, 'Static', '', WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
         0, 0, 16, 16, parent, 0, 0, 0))
       if (!handle) throw new Error('Could not create a window for the video')
+      EnableWindow(handle, false)
       return handle
     },
     setParent: (handle, parent) => SetParent(handle, parent),

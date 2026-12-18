@@ -177,7 +177,7 @@ function dispatch (...args) {
 
 function hide () {
   if (!main.win) return
-  dispatch('backToList')
+  dispatch('windowHidden')
   main.win.hide()
 }
 

@@ -329,6 +329,7 @@ const dispatchHandlers = {
   toggleMiniPlayer: () => controllers.playback().toggleMiniPlayer(),
   expandMiniPlayer: () => controllers.playback().expandMiniPlayer(),
   stopPlayback: () => controllers.playback().stopPlayback(),
+  windowHidden: () => controllers.playback().windowHidden(),
   togglePictureInPicture: () => controllers.playback().togglePictureInPicture(),
   exitCustomPip: (expand) => controllers.playback().exitCustomPip(expand),
   toggleMoreMenu: () => {

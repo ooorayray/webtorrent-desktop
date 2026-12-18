@@ -179,6 +179,10 @@ table {
   cursor: none;
 }
 
+.app.hide-video-controls.view-player .header * {
+  pointer-events: none; /* (Dragging the window still works) */
+}
+
 .header .title {
   opacity: 0.7;
   position: absolute;
@@ -1622,8 +1626,10 @@ html.mpv-mini .content {
   color: #9af;
 }
 
+/* Hidden controls can't be clicked: the mouse moves over them show them first */
 .app.hide-video-controls .player .controls {
   opacity: 0;
+  pointer-events: none;
 }
 
 .app.hide-video-controls .player {
@@ -2126,6 +2132,11 @@ body.pip-window:hover .pip-player:not(.hide-controls) .pip-top,
 
 .pip-player.hide-controls {
   cursor: none;
+}
+
+.pip-player.hide-controls .controls,
+.pip-player.hide-controls .pip-top {
+  pointer-events: none;
 }
 
 /* A small window: playback, volume, time, and the button to leave */
